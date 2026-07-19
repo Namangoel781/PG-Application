@@ -5,7 +5,7 @@ COPY package.json package-lock.json* ./
 RUN npm install
 COPY . .
 # NEXT_PUBLIC_* are inlined at build time; default points at the host-mapped API.
-ARG NEXT_PUBLIC_API_BASE=http://localhost:8000/api/v1
+ARG NEXT_PUBLIC_API_BASE=/api/v1
 ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE
 RUN npm run build
 

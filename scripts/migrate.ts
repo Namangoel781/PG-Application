@@ -29,10 +29,11 @@ function render(name: string, sqlText: string): string {
 }
 
 async function main() {
+  const ssl = process.env.DB_SSL === "false" ? false : "require";
   const sql = postgres(requiredEnv("DATABASE_URL"), {
     prepare: false,
     max: 1,
-    ssl: "require",
+    ssl,
   });
   try {
     await sql`CREATE TABLE IF NOT EXISTS _migrations (

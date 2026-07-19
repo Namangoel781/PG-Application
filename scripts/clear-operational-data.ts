@@ -16,7 +16,8 @@ import {
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("Missing required env var: DATABASE_URL");
-  const sql = postgres(url, { prepare: false, ssl: "require", max: 1 });
+  const ssl = process.env.DB_SSL === "false" ? false : "require";
+  const sql = postgres(url, { prepare: false, ssl, max: 1 });
   const db = drizzle(sql);
 
   try {

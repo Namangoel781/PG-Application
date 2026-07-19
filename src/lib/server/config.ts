@@ -50,4 +50,14 @@ export const config = {
   storageBackend: optional("STORAGE_BACKEND", "local"),
   uploadDir: optional("UPLOAD_DIR", "./.uploads"),
   publicBaseUrl: optional("PUBLIC_BASE_URL", "http://localhost:3000"),
+
+  get supabaseUrl() {
+    return required("SUPABASE_URL");
+  },
+  get supabaseServiceRoleKey() {
+    return required("SUPABASE_SERVICE_ROLE_KEY");
+  },
+  get supabaseStorageBucket() {
+    return optional("SUPABASE_STORAGE_BUCKET", "uploads");
+  },
 };

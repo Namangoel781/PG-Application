@@ -34,7 +34,8 @@ const globalForDb = globalThis as unknown as { __pgClients?: Clients };
 function makeClients(): Clients {
   // ssl:"require" -> TLS without strict CA verification (Supabase pooler needs TLS).
   // prepare:false -> required by the transaction pooler (6543); harmless on the session pooler.
-  const opts = { prepare: false, max: 10, ssl: "require" } as const;
+  const ssl = process.env.DB_SSL === "false" ? false : "require";
+  const opts = { prepare: false, max: 10, ssl } as const;
   return {
     adminSql: postgres(config.databaseUrl, opts),
     appSql: postgres(config.appDatabaseUrl, opts),

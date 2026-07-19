@@ -1,0 +1,160 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { OrgBadge } from "@/components/ui/Misc";
+
+interface TenantProfile {
+  tenant_id: string;
+  full_name: string;
+  phone: string;
+  property_name: string | null;
+  room_number: string | null;
+  bed_label: string | null;
+  agreed_rent_paise: number;
+  deposit_paise: number;
+  join_date: string;
+  status: string;
+}
+
+import { useState } from "react";
+
+export default function TenantPortalLayout({ children }: { children: React.ReactNode }) {
+  const params = useParams();
+  const pathname = usePathname();
+  const token = params.token as string;
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const { data: profile, isLoading } = useQuery({
+    queryKey: ["portal-me", token],
+    queryFn: () => api<TenantProfile>(`/portal/${token}/me`),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-ink-3">
+        Loading Portal…
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-crit-text">
+        Invalid Portal Link. Please contact your PG manager.
+      </div>
+    );
+  }
+
+  const nav = [
+    { href: `/portal/${token}`, label: "Portal Home", icon: "🏠" },
+    { href: `/portal/${token}/history`, label: "Payment History", icon: "₹" },
+    { href: `/portal/${token}/complaints`, label: "Complaints", icon: "🛠" },
+    { href: `/portal/${token}/announcements`, label: "Announcements", icon: "📣" },
+  ];
+
+  return (
+    <div className="flex min-h-screen bg-bg/30">
+      {/* Sidebar */}
+      <aside className="hidden w-[212px] shrink-0 flex-col border-r border-line bg-surface md:flex">
+        <div className="border-b border-line px-5 py-4">
+          <OrgBadge name={profile.property_name ?? "Resident Portal"} />
+        </div>
+        <nav className="flex-1 space-y-1 p-3">
+          {nav.map((n) => {
+            const active = pathname === n.href;
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-200 ${
+                  active
+                    ? "bg-accent-soft text-accent-deep shadow-sm"
+                    : "text-ink-2 hover:bg-bg hover:text-ink"
+                }`}
+              >
+                <span className="w-4 text-center text-base">{n.icon}</span>
+                <span className="flex-1">{n.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="border-t border-line p-4">
+          <div className="truncate text-xs font-semibold text-ink-2">Resident</div>
+          <div className="truncate text-sm font-bold text-ink">{profile.full_name}</div>
+          <div className="text-[10px] text-ink-3 mt-1">Room {profile.room_number ?? "—"}</div>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile top bar */}
+        <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 md:hidden">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMobileOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink-2 hover:bg-bg hover:text-ink focus:outline-none"
+              aria-label="Open menu"
+            >
+              ☰
+            </button>
+            <OrgBadge name={profile.property_name ?? "Resident Portal"} />
+          </div>
+          <span className="text-xs font-bold text-ink">{profile.full_name}</span>
+        </div>
+
+        {/* Mobile drawer overlay */}
+        {mobileOpen && (
+          <div
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm md:hidden animate-fade-in"
+            onClick={() => setMobileOpen(false)}
+          >
+            <div
+              className="w-[240px] h-full bg-surface border-r border-line flex flex-col animate-slide-in shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-line px-4 py-4">
+                <OrgBadge name={profile.property_name ?? "Resident Portal"} />
+                <button
+                  onClick={() => setMobileOpen(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink-3 hover:text-ink"
+                  aria-label="Close menu"
+                >
+                  ✕
+                </button>
+              </div>
+              <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
+                {nav.map((n) => {
+                  const active = pathname === n.href;
+                  return (
+                    <Link
+                      key={n.href}
+                      href={n.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-200 ${
+                        active
+                          ? "bg-accent-soft text-accent-deep shadow-sm"
+                          : "text-ink-2 hover:bg-bg hover:text-ink"
+                      }`}
+                    >
+                      <span className="w-4 text-center text-base">{n.icon}</span>
+                      <span className="flex-1">{n.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+              <div className="border-t border-line p-4 bg-bg/50">
+                <div className="truncate text-xs font-semibold text-ink-2">Resident</div>
+                <div className="truncate text-sm font-bold text-ink">{profile.full_name}</div>
+                <div className="text-[10px] text-ink-3 mt-1">Room {profile.room_number ?? "—"}</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <main className="flex-1 p-4 md:p-6 overflow-y-auto">{children}</main>
+      </div>
+    </div>
+  );
+}

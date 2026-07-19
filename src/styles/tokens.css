@@ -1,0 +1,36 @@
+/* Design tokens — UI spec §2. Light theme only in v1. */
+:root {
+  --accent: #2a5fc4;
+  --accent-soft: #e7edfa;
+  --accent-deep: #1d4696;
+
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+
+  --ink: #171a21;
+  --ink-2: #5b6372;
+  --ink-3: #8a91a0;
+
+  --line: #e4e7ee;
+}
+
+/* Accent presets for white-label demos (applied by setting data-accent on <html>). */
+[data-accent="teal"] {
+  --accent: #0f766e;
+  --accent-soft: #d7f0ec;
+  --accent-deep: #0b544e;
+}
+[data-accent="crimson"] {
+  --accent: #b03a48;
+  --accent-soft: #f7e0e3;
+  --accent-deep: #872b36;
+}
+[data-accent="violet"] {
+  --accent: #5b4bc4;
+  --accent-soft: #e7e3fa;
+  --accent-deep: #453a97;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

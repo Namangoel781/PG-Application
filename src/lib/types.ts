@@ -14,6 +14,7 @@ export interface Property {
   id: string;
   name: string;
   address: string | null;
+  property_type: "boys" | "girls" | "co-living";
   is_archived: boolean;
 }
 
@@ -22,6 +23,7 @@ export interface Bed {
   label: string;
   status: BedStatus;
   blocked_reason: string | null;
+  tenant_name?: string | null;
 }
 
 export interface Room {
@@ -63,7 +65,31 @@ export interface Settings {
   gst_rate: number;
   gst_type: string;
   gstin: string | null;
+  business_details: BusinessDetails;
   wa_templates: Record<string, string>;
+}
+
+export interface BusinessDetails {
+  legal_name?: string;
+  cin?: string;
+  pan?: string;
+  bank_name?: string;
+  account_holder?: string;
+  account_number?: string;
+  ifsc?: string;
+  branch?: string;
+  notes?: string;
+  // Rent-agreement owner defaults (also stored in the same jsonb bag).
+  owner_govt_id?: string;
+  owner_phone?: string;
+  owner_address?: string;
+  jurisdiction_city?: string;
+  lock_in_months?: string;
+  notice_days?: string;
+  deposit_refund_days?: string;
+  electricity_mode?: string;
+  house_rules?: string;
+  [key: string]: string | undefined;
 }
 
 export interface Staff {

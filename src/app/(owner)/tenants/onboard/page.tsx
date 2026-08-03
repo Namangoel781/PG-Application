@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Property, PropertyGrid, Bed } from "@/lib/types";
@@ -14,7 +14,6 @@ import { formatMoney } from "@/lib/format";
 
 interface KYCFile {
   label: string;
-  file: File | null;
   url: string | null;
   uploading: boolean;
 }
@@ -22,36 +21,34 @@ interface KYCFile {
 export default function OnboardTenantPage() {
   const router = useRouter();
   const { push } = useToast();
-  const [step, setStep] = useState(1);
 
-  // Form State
-  // Step 1: Basic Details
+  // Essentials
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [selectedPropertyId, setSelectedPropertyId] = useState("");
+  const [selectedBedId, setSelectedBedId] = useState("");
+  const [rent, setRent] = useState("");
+  const [deposit, setDeposit] = useState("");
+  const [joinDate, setJoinDate] = useState(new Date().toISOString().split("T")[0]);
+
+  // Optional
+  const [showOptional, setShowOptional] = useState(false);
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
-
-  // Step 2: Bed & Money
-  const [selectedPropertyId, setSelectedPropertyId] = useState("");
-  const [selectedBedId, setSelectedBedId] = useState("");
-  const [rent, setRent] = useState(""); // in Rupees
-  const [deposit, setDeposit] = useState(""); // in Rupees
-  const [joinDate, setJoinDate] = useState(new Date().toISOString().split("T")[0]);
   const [prorataMode, setProrataMode] = useState("actual_days");
-
-  // Step 3: KYC Documents
+  const [govtId, setGovtId] = useState("");
+  const [permAddress, setPermAddress] = useState("");
+  const [specialTerms, setSpecialTerms] = useState("");
   const [docs, setDocs] = useState<KYCFile[]>([
-    { label: "Aadhaar Card / ID Proof", file: null, url: null, uploading: false },
-    { label: "Rent Agreement", file: null, url: null, uploading: false },
+    { label: "Aadhaar / ID Proof", url: null, uploading: false },
+    { label: "Rent Agreement", url: null, uploading: false },
   ]);
 
-  // Step 4: Finished/Magic Link
-  const [createdMagicLink, setCreatedMagicLink] = useState("");
+  const [magicLink, setMagicLink] = useState("");
 
-  // Queries
-  const { data: properties, isLoading: loadingProps } = useQuery({
+  const { data: properties } = useQuery({
     queryKey: ["properties"],
     queryFn: () => api<Property[]>("/properties"),
   });
@@ -62,392 +59,282 @@ export default function OnboardTenantPage() {
     enabled: !!selectedPropertyId,
   });
 
-  // Get vacant beds list
-  const vacantBeds: { bed: Bed; roomNumber: string; defaultRate: number }[] = [];
-  if (propertyGrid?.rooms) {
-    propertyGrid.rooms.forEach((room) => {
+  // Vacant beds, grouped by floor for a tidy picker.
+  const vacantByFloor = useMemo(() => {
+    const groups = new Map<string, { bedId: string; label: string; rate: number }[]>();
+    propertyGrid?.rooms.forEach((room) => {
       room.beds.forEach((bed) => {
-        if (bed.status === "vacant") {
-          vacantBeds.push({ bed, roomNumber: room.number, defaultRate: room.default_rate_paise });
-        }
+        if (bed.status !== "vacant") return;
+        const floor = "Rooms";
+        if (!groups.has(floor)) groups.set(floor, []);
+        groups.get(floor)!.push({
+          bedId: bed.id,
+          label: `Room ${room.number} · Bed ${bed.label}`,
+          rate: room.default_rate_paise,
+        });
       });
     });
-  }
+    return groups;
+  }, [propertyGrid]);
 
-  // Handle Bed selection change - auto fill default rate
-  const handleBedChange = (bedId: string) => {
+  const vacantCount = [...vacantByFloor.values()].reduce((s, v) => s + v.length, 0);
+  const selectedBedRate = [...vacantByFloor.values()]
+    .flat()
+    .find((b) => b.bedId === selectedBedId)?.rate;
+
+  const onBedChange = (bedId: string) => {
     setSelectedBedId(bedId);
-    const selected = vacantBeds.find((x) => x.bed.id === bedId);
-    if (selected) {
-      setRent((selected.defaultRate / 100).toString());
-      setDeposit(((selected.defaultRate * 2) / 100).toString()); // double rent as default deposit
+    const rate = [...vacantByFloor.values()].flat().find((b) => b.bedId === bedId)?.rate;
+    if (rate != null) {
+      setRent((rate / 100).toString());
+      setDeposit(((rate * 2) / 100).toString());
     }
   };
 
-  // Upload File handler
-  const handleFileUpload = async (index: number, uploadFile: File) => {
-    const updatedDocs = [...docs];
-    updatedDocs[index].file = uploadFile;
-    updatedDocs[index].uploading = true;
-    setDocs(updatedDocs);
-
+  const uploadDoc = async (index: number, file: File) => {
+    setDocs((d) => d.map((x, i) => (i === index ? { ...x, uploading: true } : x)));
     try {
-      const formData = new FormData();
-      formData.append("file", uploadFile);
-
-      const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api/v1";
+      const fd = new FormData();
+      fd.append("file", file);
       const token = localStorage.getItem("pg_access");
-
-      const response = await fetch(`${API_BASE}/uploads`, {
+      const resp = await fetch(`/api/v1/uploads`, {
         method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
+        body: fd,
       });
-
-      if (!response.ok) throw new Error("Upload failed");
-      const data = await response.json();
-
-      const successDocs = [...docs];
-      successDocs[index].url = data.url;
-      successDocs[index].uploading = false;
-      setDocs(successDocs);
-      push(`Document "${uploadFile.name}" uploaded successfully`);
-    } catch (err) {
-      const failDocs = [...docs];
-      failDocs[index].uploading = false;
-      setDocs(failDocs);
-      push("File upload failed", "error");
+      if (!resp.ok) throw new Error("Upload failed");
+      const data = await resp.json();
+      setDocs((d) => d.map((x, i) => (i === index ? { ...x, url: data.url, uploading: false } : x)));
+      push("Document uploaded.");
+    } catch {
+      setDocs((d) => d.map((x, i) => (i === index ? { ...x, uploading: false } : x)));
+      push("Upload failed", "error");
     }
   };
 
-  // Onboard Submit Mutation
-  const onboardMutation = useMutation({
+  const onboard = useMutation({
     mutationFn: async () => {
-      // 1. Create Tenant
-      const tenantBody = {
-        full_name: fullName,
-        phone: phone,
-        emergency_contact_name: emergencyName || null,
-        emergency_contact_phone: emergencyPhone || null,
-        parent_contact_name: parentName || null,
-        parent_contact_phone: parentPhone || null,
-      };
-
       const tenant = await api<{ id: string }>("/tenants", {
         method: "POST",
-        body: tenantBody,
+        body: {
+          full_name: fullName,
+          phone,
+          emergency_contact_name: emergencyName || null,
+          emergency_contact_phone: emergencyPhone || null,
+          parent_contact_name: parentName || null,
+          parent_contact_phone: parentPhone || null,
+        },
       });
 
-      // 2. Upload Document references to Tenant
       const uploadedDocs = docs
         .filter((d) => d.url)
-        .map((d) => ({
-          label: d.label,
-          url: d.url!,
-          uploaded_by: "staff",
-          uploaded_at: new Date().toISOString(),
-        }));
-
-      if (uploadedDocs.length > 0) {
-        await api(`/tenants/${tenant.id}`, {
-          method: "PATCH",
-          body: { documents: uploadedDocs },
-        });
+        .map((d) => ({ label: d.label, url: d.url!, uploaded_by: "staff", uploaded_at: new Date().toISOString() }));
+      if (uploadedDocs.length) {
+        await api(`/tenants/${tenant.id}`, { method: "PATCH", body: { documents: uploadedDocs } });
       }
 
-      // 3. Create Booking
-      const bookingBody = {
-        tenant_id: tenant.id,
-        bed_id: selectedBedId,
-        agreed_rent_paise: Math.round(parseFloat(rent) * 100),
-        deposit_paise: Math.round(parseFloat(deposit) * 100),
-        join_date: joinDate,
-        prorata_mode: prorataMode,
-      };
-
-      const booking = await api<{ magic_token: string }>("/tenants/bookings", {
+      const booking = await api<{ id: string; magic_token: string }>("/tenants/bookings", {
         method: "POST",
-        body: bookingBody,
+        body: {
+          tenant_id: tenant.id,
+          bed_id: selectedBedId,
+          agreed_rent_paise: Math.round(parseFloat(rent) * 100),
+          deposit_paise: Math.round(parseFloat(deposit) * 100),
+          join_date: joinDate,
+          prorata_mode: prorataMode,
+        },
       });
+
+      // Auto-generate the rent agreement for this tenancy (best-effort — never block onboarding).
+      await api(`/tenants/bookings/${booking.id}/agreement`, {
+        method: "POST",
+        body: {
+          tenant_govt_id: govtId || undefined,
+          tenant_permanent_address: permAddress || undefined,
+          special_terms: specialTerms || undefined,
+        },
+      }).catch(() => {});
 
       return booking;
     },
     onSuccess: (data) => {
-      const portalUrl = `${window.location.origin}/portal/${data.magic_token}`;
-      setCreatedMagicLink(portalUrl);
-      setStep(4);
-      push("Resident onboarding completed successfully!");
+      setMagicLink(`${window.location.origin}/portal/${data.magic_token}`);
+      push("Resident onboarded 🎉");
     },
-    onError: (err: Error) => push(err.message, "error"),
+    onError: (e: Error) => push(e.message, "error"),
   });
 
-  return (
-    <div className="mx-auto max-w-xl space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-ink">Onboard New Resident</h1>
-        <p className="text-sm text-ink-2">Step {step} of 4 — {step === 1 ? "Basic Details" : step === 2 ? "Bed & Money" : step === 3 ? "KYC Documents" : "Review & Welcome"}</p>
-      </div>
+  const canSubmit = fullName.trim() && phone.trim() && selectedBedId && rent && deposit && joinDate;
 
-      {/* Progress Bar */}
-      <div className="h-1 w-full bg-line rounded overflow-hidden">
-        <div
-          className="h-full bg-accent transition-all duration-300"
-          style={{ width: `${(step / 4) * 100}%` }}
-        />
-      </div>
-
-      {step === 1 && (
-        <Card className="p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink mb-2">Personal &amp; Contact Details</h2>
-          <Field label="Full Name">
-            <TextInput
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="e.g. Arjun Malhotra"
-              required
-            />
-          </Field>
-          <Field label="Phone Number">
-            <TextInput
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="e.g. 9876543210"
-              required
-            />
-          </Field>
-
-          <h3 className="text-sm font-bold text-ink mt-6 pt-4 border-t border-line">Emergency &amp; Guardian Contacts</h3>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Emergency Contact Name">
-              <TextInput
-                value={emergencyName}
-                onChange={(e) => setEmergencyName(e.target.value)}
-                placeholder="Name"
-              />
-            </Field>
-            <Field label="Emergency Phone">
-              <TextInput
-                value={emergencyPhone}
-                onChange={(e) => setEmergencyPhone(e.target.value)}
-                placeholder="Phone"
-              />
-            </Field>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Guardian Name">
-              <TextInput
-                value={parentName}
-                onChange={(e) => setParentName(e.target.value)}
-                placeholder="Guardian Name"
-              />
-            </Field>
-            <Field label="Guardian Phone">
-              <TextInput
-                value={parentPhone}
-                onChange={(e) => setParentPhone(e.target.value)}
-                placeholder="Phone"
-              />
-            </Field>
-          </div>
-
-          <div className="flex justify-end pt-4">
-            <Button
-              onClick={() => {
-                if (!fullName || !phone) {
-                  push("Please fill name and phone number", "info");
-                  return;
-                }
-                setStep(2);
-              }}
-            >
-              Next: Select Bed →
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {step === 2 && (
-        <Card className="p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink mb-2">Room &amp; Financial Terms</h2>
-          
-          <Field label="Select Property">
-            {loadingProps ? (
-              <Skeleton className="h-10" />
-            ) : (
-              <Select
-                value={selectedPropertyId}
-                onChange={(e) => {
-                  setSelectedPropertyId(e.target.value);
-                  setSelectedBedId("");
-                }}
-              >
-                <option value="">-- Choose Property --</option>
-                {properties?.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-
-          {selectedPropertyId && (
-            <Field label="Assign Bed">
-              {loadingGrid ? (
-                <Skeleton className="h-10" />
-              ) : vacantBeds.length === 0 ? (
-                <p className="text-xs text-crit-text">No vacant beds available in this property.</p>
-              ) : (
-                <Select
-                  value={selectedBedId}
-                  onChange={(e) => handleBedChange(e.target.value)}
-                >
-                  <option value="">-- Select Vacant Bed --</option>
-                  {vacantBeds.map(({ bed, roomNumber }) => (
-                    <option key={bed.id} value={bed.id}>
-                      Room {roomNumber} — Bed {bed.label}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Monthly Rent (₹)">
-              <TextInput
-                type="number"
-                value={rent}
-                onChange={(e) => setRent(e.target.value)}
-                placeholder="e.g. 8000"
-                required
-              />
-            </Field>
-            <Field label="Security Deposit (₹)">
-              <TextInput
-                type="number"
-                value={deposit}
-                onChange={(e) => setDeposit(e.target.value)}
-                placeholder="e.g. 16000"
-                required
-              />
-            </Field>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Move-In / Join Date">
-              <TextInput
-                type="date"
-                value={joinDate}
-                onChange={(e) => setJoinDate(e.target.value)}
-                required
-              />
-            </Field>
-            <Field label="Prorata Billing Mode">
-              <Select value={prorataMode} onChange={(e) => setProrataMode(e.target.value)}>
-                <option value="actual_days">Actual Days in Month</option>
-                <option value="thirty_day">Fixed 30-Day Division</option>
-              </Select>
-            </Field>
-          </div>
-
-          <div className="flex justify-between pt-4">
-            <Button variant="secondary" onClick={() => setStep(1)}>
-              ← Back
-            </Button>
-            <Button
-              onClick={() => {
-                if (!selectedBedId || !rent || !deposit || !joinDate) {
-                  push("Please fill all fields", "info");
-                  return;
-                }
-                setStep(3);
-              }}
-            >
-              Next: KYC Documents →
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {step === 3 && (
-        <Card className="p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink mb-2">Upload KYC &amp; Verification Documents</h2>
-          
-          <div className="space-y-4">
-            {docs.map((doc, idx) => (
-              <div key={idx} className="p-4 border border-line rounded-lg space-y-2 bg-bg/20">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-ink">{doc.label}</span>
-                  {doc.url && <span className="text-xs text-good-text">✓ Uploaded</span>}
-                </div>
-                <input
-                  type="file"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleFileUpload(idx, f);
-                  }}
-                  disabled={doc.uploading}
-                  className="w-full text-xs text-ink-2 file:mr-4 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-neutral-bg file:text-ink hover:file:bg-neutral-bg/80"
-                />
-                {doc.uploading && <div className="text-xs text-ink-3">Uploading...</div>}
-              </div>
-            ))}
-          </div>
-
-          <div className="flex justify-between pt-4">
-            <Button variant="secondary" onClick={() => setStep(2)}>
-              ← Back
-            </Button>
-            <Button
-              loading={onboardMutation.isPending}
-              onClick={() => onboardMutation.mutate()}
-            >
-              Submit &amp; Onboard Resident →
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {step === 4 && (
-        <Card className="p-6 space-y-6 text-center">
+  // ---------- success ----------
+  if (magicLink) {
+    return (
+      <div className="mx-auto max-w-lg">
+        <Card className="space-y-5 p-6 text-center">
           <div className="text-5xl">🎉</div>
           <div>
-            <h2 className="text-lg font-bold text-ink">Onboarding Complete!</h2>
-            <p className="text-sm text-ink-2 mt-1">
-              Resident <strong>{fullName}</strong> has been booked and assigned to your bed.
-            </p>
+            <h1 className="text-lg font-bold text-ink">{fullName} is onboarded!</h1>
+            <p className="mt-1 text-sm text-ink-2">Booked and assigned to their bed.</p>
           </div>
-
-          <div className="p-4 border border-dashed border-good-text/40 bg-good-bg/10 rounded-lg text-left space-y-3">
-            <div className="text-xs font-bold text-good-text uppercase tracking-wider">Resident Portal Magic Link</div>
-            <p className="text-xs text-ink-2">
-              Share this unique, passwordless link with the resident so they can pay rent, submit receipts, and view notices.
-            </p>
+          <div className="space-y-2 rounded-lg border border-dashed border-good-text/40 bg-good-bg/10 p-4 text-left">
+            <div className="caps-label text-good-text">Resident portal link</div>
+            <p className="text-xs text-ink-2">Share this passwordless link so they can pay rent, raise complaints and see notices.</p>
             <div className="flex gap-2">
-              <input
-                type="text"
-                readOnly
-                value={createdMagicLink}
-                className="flex-1 bg-surface border border-line text-xs rounded-lg px-3 py-2 outline-none font-mono text-ink"
-              />
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  navigator.clipboard.writeText(createdMagicLink);
-                  push("Link copied to clipboard!");
-                }}
-              >
+              <input readOnly value={magicLink} className="flex-1 rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs text-ink outline-none" />
+              <Button variant="secondary" onClick={() => { navigator.clipboard.writeText(magicLink); push("Link copied."); }}>
                 Copy
               </Button>
             </div>
           </div>
-
-          <div className="flex justify-center pt-4">
-            <Button onClick={() => router.push("/tenants")}>Go to Directory</Button>
+          <div className="flex justify-center gap-2">
+            <Button variant="secondary" onClick={() => window.location.reload()}>Onboard another</Button>
+            <Button onClick={() => router.push("/tenants")}>Go to directory</Button>
           </div>
         </Card>
-      )}
+      </div>
+    );
+  }
+
+  // ---------- form ----------
+  return (
+    <div className="mx-auto max-w-lg space-y-5">
+      <div>
+        <h1 className="text-xl font-bold text-ink">Onboard a resident</h1>
+        <p className="text-sm text-ink-2">Just the essentials — everything else can wait.</p>
+      </div>
+
+      <Card className="space-y-5 p-6">
+        {/* Resident */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Full name">
+            <TextInput value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Arjun Malhotra" autoFocus />
+          </Field>
+          <Field label="Phone">
+            <TextInput value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 9876543210" />
+          </Field>
+        </div>
+
+        {/* Bed */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Property">
+            <Select
+              value={selectedPropertyId}
+              onChange={(e) => { setSelectedPropertyId(e.target.value); setSelectedBedId(""); }}
+            >
+              <option value="">Choose property…</option>
+              {properties?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Bed" hint={selectedPropertyId && !loadingGrid ? `${vacantCount} vacant` : undefined}>
+            {selectedPropertyId && loadingGrid ? (
+              <Skeleton className="h-10" />
+            ) : (
+              <Select value={selectedBedId} onChange={(e) => onBedChange(e.target.value)} disabled={!selectedPropertyId || vacantCount === 0}>
+                <option value="">{vacantCount === 0 && selectedPropertyId ? "No vacant beds" : "Choose bed…"}</option>
+                {[...vacantByFloor.values()].flat().map((b) => (
+                  <option key={b.bedId} value={b.bedId}>{b.label}</option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+
+        {/* Money + date */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Field label="Monthly rent (₹)" hint={selectedBedRate != null ? `Default ${formatMoney(selectedBedRate)}` : undefined}>
+            <TextInput type="number" value={rent} onChange={(e) => setRent(e.target.value)} placeholder="8000" />
+          </Field>
+          <Field label="Deposit (₹)">
+            <TextInput type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="16000" />
+          </Field>
+          <Field label="Join date">
+            <TextInput type="date" value={joinDate} onChange={(e) => setJoinDate(e.target.value)} />
+          </Field>
+        </div>
+
+        {/* Optional */}
+        <button
+          type="button"
+          onClick={() => setShowOptional((v) => !v)}
+          className="flex w-full items-center justify-between border-t border-line pt-4 text-sm font-semibold text-ink-2 hover:text-ink"
+        >
+          <span>Emergency contacts &amp; documents (optional)</span>
+          <span className="text-ink-3">{showOptional ? "▲" : "▼"}</span>
+        </button>
+
+        {showOptional && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Emergency contact name">
+                <TextInput value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} placeholder="Name" />
+              </Field>
+              <Field label="Emergency phone">
+                <TextInput value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} placeholder="Phone" />
+              </Field>
+              <Field label="Guardian name">
+                <TextInput value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="Guardian" />
+              </Field>
+              <Field label="Guardian phone">
+                <TextInput value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} placeholder="Phone" />
+              </Field>
+            </div>
+            <Field label="Prorata billing (first month)">
+              <Select value={prorataMode} onChange={(e) => setProrataMode(e.target.value)}>
+                <option value="actual_days">Actual days in month</option>
+                <option value="thirty_day">Fixed 30-day division</option>
+              </Select>
+            </Field>
+
+            <div className="space-y-3 rounded-lg border border-line bg-bg/30 p-3">
+              <span className="caps-label">For the rent agreement</span>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="Tenant Govt ID (Aadhaar/PAN)">
+                  <TextInput value={govtId} onChange={(e) => setGovtId(e.target.value)} placeholder="e.g. XXXX-XXXX-1234" />
+                </Field>
+                <Field label="Permanent address">
+                  <TextInput value={permAddress} onChange={(e) => setPermAddress(e.target.value)} placeholder="Home town address" />
+                </Field>
+              </div>
+              <Field label="Special terms for this tenant" hint="e.g. owner will provide a fridge; one two-wheeler parking">
+                <TextInput value={specialTerms} onChange={(e) => setSpecialTerms(e.target.value)} placeholder="Optional" />
+              </Field>
+            </div>
+            <div className="space-y-2">
+              <span className="caps-label">KYC documents</span>
+              {docs.map((doc, idx) => (
+                <div key={idx} className="flex items-center gap-3 rounded-lg border border-line bg-bg/30 px-3 py-2">
+                  <span className="flex-1 text-xs font-semibold text-ink">{doc.label}</span>
+                  {doc.url ? (
+                    <span className="text-xs text-good-text">✓ Uploaded</span>
+                  ) : doc.uploading ? (
+                    <span className="text-xs text-ink-3">Uploading…</span>
+                  ) : (
+                    <input
+                      type="file"
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadDoc(idx, f); }}
+                      className="max-w-[180px] text-xs text-ink-2 file:mr-2 file:rounded file:border-0 file:bg-neutral-bg file:px-2 file:py-1 file:text-xs file:font-semibold file:text-ink"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <div className="flex items-center justify-between">
+        <Button variant="secondary" onClick={() => router.push("/tenants")}>Cancel</Button>
+        <Button
+          loading={onboard.isPending}
+          disabled={!canSubmit}
+          onClick={() => {
+            if (!canSubmit) { push("Fill name, phone, bed, rent, deposit and join date.", "info"); return; }
+            onboard.mutate();
+          }}
+        >
+          Onboard resident
+        </Button>
+      </div>
     </div>
   );
 }

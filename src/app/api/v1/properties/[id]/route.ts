@@ -22,6 +22,7 @@ export const GET = orgRoute("properties:read", async ({ params, principal, tx })
 const PropertyUpdate = z.object({
   name: z.string().min(1).max(200).optional(),
   address: z.string().max(500).nullish(),
+  property_type: z.enum(["boys", "girls", "co-living"]).optional(),
 });
 
 export const PATCH = orgRoute("properties:update", async ({ req, params, principal, tx }) => {
@@ -31,6 +32,7 @@ export const PATCH = orgRoute("properties:update", async ({ req, params, princip
   const patch: Record<string, unknown> = {};
   if (body.name !== undefined) patch.name = body.name;
   if (body.address !== undefined) patch.address = body.address;
+  if (body.property_type !== undefined) patch.propertyType = body.property_type;
 
   const [updated] = Object.keys(patch).length
     ? await tx.update(property).set(patch).where(eq(property.id, prop.id)).returning()

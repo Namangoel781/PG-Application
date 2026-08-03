@@ -36,13 +36,19 @@ export const GET = orgRoute("properties:read", async ({ principal, tx }) => {
 const PropertyCreate = z.object({
   name: z.string().min(1).max(200),
   address: z.string().max(500).nullish(),
+  property_type: z.enum(["boys", "girls", "co-living"]).default("co-living"),
 });
 
 export const POST = orgRoute("properties:create", async ({ req, principal, tx }) => {
   const body = await parseBody(req, PropertyCreate);
   const [created] = await tx
     .insert(property)
-    .values({ orgId: principal.orgId!, name: body.name, address: body.address ?? null })
+    .values({
+      orgId: principal.orgId!,
+      name: body.name,
+      address: body.address ?? null,
+      propertyType: body.property_type,
+    })
     .returning();
   await recordAudit(tx, principal, "property.create", "property", created.id, null, {
     name: body.name,

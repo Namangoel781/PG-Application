@@ -89,6 +89,13 @@ export const organisation = pgTable("organisation", {
   gstType: varchar("gst_type", { length: 20 }).default("exclusive").notNull(),
   gstin: varchar("gstin", { length: 15 }),
 
+  // Business / legal details — CIN, PAN, bank account, and free-form notes.
+  // (GST is stored in the columns above; surfaced together in the settings UI.)
+  businessDetails: jsonb("business_details")
+    .$type<Record<string, string>>()
+    .default({})
+    .notNull(),
+
   // WhatsApp templates
   waTemplates: jsonb("wa_templates")
     .$type<Record<string, string>>()
@@ -148,6 +155,10 @@ export const property = pgTable(
       .notNull(),
     name: varchar("name", { length: 200 }).notNull(),
     address: varchar("address", { length: 500 }),
+    propertyType: varchar("property_type", { length: 20 })
+      .$type<"boys" | "girls" | "co-living">()
+      .default("co-living")
+      .notNull(),
     isArchived: boolean("is_archived").default(false).notNull(),
     ...timestamps,
   },
@@ -468,8 +479,41 @@ export const electricityReading = pgTable(
   }),
 );
 
+// ---------------------------------------------------------------------------
+// agreement — one rent (leave & license) agreement per tenancy. `data` holds the
+// full merge-field snapshot so a signed agreement renders identically forever.
+// ---------------------------------------------------------------------------
+export const agreement = pgTable(
+  "agreement",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    tenancyId: uuid("tenancy_id")
+      .references(() => tenancy.id, { onDelete: "cascade" })
+      .notNull(),
+    tenantId: uuid("tenant_id")
+      .references(() => tenant.id, { onDelete: "cascade" })
+      .notNull(),
+    templateVersion: varchar("template_version", { length: 10 }).default("v1.0").notNull(),
+    status: varchar("status", { length: 20 }).default("sent").notNull(), // draft | sent | signed
+    data: jsonb("data").$type<Record<string, unknown>>().default({}).notNull(),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    signerName: varchar("signer_name", { length: 200 }),
+    signerIp: varchar("signer_ip", { length: 64 }),
+    signatureRef: varchar("signature_ref", { length: 64 }),
+    ...timestamps,
+  },
+  (t) => ({
+    tenancyUnique: uniqueIndex("uq_agreement_tenancy").on(t.tenancyId),
+    orgIdx: index("ix_agreement_org_id").on(t.orgId),
+  }),
+);
+
 // Convenient row-type exports.
 export type Organisation = typeof organisation.$inferSelect;
+export type Agreement = typeof agreement.$inferSelect;
 export type UserAccount = typeof userAccount.$inferSelect;
 export type Property = typeof property.$inferSelect;
 export type Room = typeof room.$inferSelect;
@@ -497,4 +541,5 @@ export const schema = {
   announcement,
   auditLog,
   electricityReading,
+  agreement,
 };

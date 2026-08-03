@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useMemo, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Bed, PropertyGrid, Room } from "@/lib/types";
@@ -21,117 +22,503 @@ const LEGEND: { status: Bed["status"]; label: string }[] = [
   { status: "blocked", label: "Blocked" },
 ];
 
+// Order floors Ground → 1st → 2nd → 3rd … using the number in the floor name.
+function floorRank(name: string): number {
+  const n = name.trim().toLowerCase();
+  if (n.startsWith("ground") || n === "g") return 0;
+  const m = n.match(/\d+/);
+  return m ? parseInt(m[0], 10) : 900;
+}
+
 export default function BedGridPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { me } = useAuth();
   const qc = useQueryClient();
   const { push } = useToast();
-  const [bulkOpen, setBulkOpen] = useState(false);
   const [selectedBed, setSelectedBed] = useState<{ bed: Bed; room: Room } | null>(null);
   const [editRoom, setEditRoom] = useState<Room | null>(null);
+  const [isBulkDeleteMode, setIsBulkDeleteMode] = useState(false);
+  const [selectedRoomIds, setSelectedRoomIds] = useState<Set<string>>(new Set());
+
+  // Filter States
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sharingFilter, setSharingFilter] = useState("all");
+  const [filterAc, setFilterAc] = useState(false);
+  const [filterBalcony, setFilterBalcony] = useState(false);
+  const [filterBath, setFilterBath] = useState(false);
 
   const canManage = me?.role === "org_owner";
+
+  const toggleRoomSelection = (roomId: string) => {
+    setSelectedRoomIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(roomId)) {
+        next.delete(roomId);
+      } else {
+        next.add(roomId);
+      }
+      return next;
+    });
+  };
+
+  const bulkDeleteMut = useMutation({
+    mutationFn: () =>
+      api(`/properties/${id}/rooms/batch-delete`, {
+        method: "POST",
+        body: { room_ids: Array.from(selectedRoomIds) },
+      }),
+    onSuccess: () => {
+      push("Selected rooms deleted");
+      setIsBulkDeleteMode(false);
+      setSelectedRoomIds(new Set());
+      qc.invalidateQueries({ queryKey: ["grid", id] });
+    },
+    onError: (e: Error) => push(e.message, "error"),
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ["grid", id],
     queryFn: () => api<PropertyGrid>(`/properties/${id}`),
   });
 
-  const floors = useMemo(() => {
+  // Client-side filtering logic
+  const filteredRooms = useMemo(() => {
     if (!data) return [];
+    return data.rooms.filter((room) => {
+      // 1. Search Query Filter (Room Number)
+      if (searchQuery.trim()) {
+        const query = searchQuery.trim().toLowerCase();
+        if (!room.number.toLowerCase().includes(query)) {
+          return false;
+        }
+      }
+
+      // 2. Status Filter
+      if (statusFilter !== "all") {
+        const hasMatchingBed = room.beds.some((b) => b.status === statusFilter);
+        if (!hasMatchingBed) return false;
+      }
+
+      // 3. Sharing / Capacity Filter
+      if (sharingFilter !== "all") {
+        if (sharingFilter === "4+") {
+          if (room.beds.length < 4) return false;
+        } else {
+          const cap = parseInt(sharingFilter, 10);
+          if (room.beds.length !== cap) return false;
+        }
+      }
+
+      // 4. Amenities Filters
+      if (filterAc && !room.has_ac) return false;
+      if (filterBalcony && !room.has_balcony) return false;
+      if (filterBath && !room.has_attached_bath) return false;
+
+      return true;
+    });
+  }, [data, searchQuery, statusFilter, sharingFilter, filterAc, filterBalcony, filterBath]);
+
+  const floors = useMemo(() => {
     const map = new Map<string, Room[]>();
-    for (const r of data.rooms) {
+    for (const r of filteredRooms) {
       if (!map.has(r.floor)) map.set(r.floor, []);
       map.get(r.floor)!.push(r);
     }
-    return [...map.entries()];
-  }, [data]);
+    const roomNum = (r: Room) => parseInt(r.number.replace(/\D/g, ""), 10) || 0;
+    // Ground first, then 1st, 2nd, 3rd … (by the number embedded in the floor name).
+    return [...map.entries()]
+      .sort((a, b) => floorRank(a[0]) - floorRank(b[0]))
+      .map(([floor, rooms]) => [floor, [...rooms].sort((x, y) => roomNum(x) - roomNum(y))] as [string, Room[]]);
+  }, [filteredRooms]);
 
   if (isLoading) return <Skeleton className="h-96" />;
   if (!data) return <div className="text-sm text-crit-text">Property not found.</div>;
 
   const c = data.counts;
 
+  const stats = [
+    { key: "total", label: "Total Beds", count: c.total, colorClass: "border-line bg-surface hover:border-accent/40", activeClass: "border-accent bg-accent-soft/30 ring-2 ring-accent/30", filterVal: "all", dotColor: "bg-accent" },
+    { key: "occupied", label: "Occupied Beds", count: c.occupied, colorClass: "border-line bg-surface hover:border-indigo-300", activeClass: "border-indigo-500 bg-blue-50/30 ring-2 ring-indigo-400/30", filterVal: "occupied", dotColor: "bg-indigo-600" },
+    { key: "vacant", label: "Vacant Beds", count: c.vacant, colorClass: "border-line bg-surface hover:border-emerald-300", activeClass: "border-emerald-500 bg-emerald-50/30 ring-2 ring-emerald-400/30", filterVal: "vacant", dotColor: "bg-emerald-500" },
+    { key: "notice", label: "On Notice Beds", count: c.notice, colorClass: "border-line bg-surface hover:border-amber-300", activeClass: "border-amber-500 bg-amber-50/30 ring-2 ring-amber-400/30", filterVal: "notice", dotColor: "bg-amber-500" },
+    { key: "blocked", label: "Blocked Beds", count: c.blocked, colorClass: "border-line bg-surface hover:border-slate-400", activeClass: "border-slate-500 bg-slate-100/40 ring-2 ring-slate-400/30", filterVal: "blocked", dotColor: "bg-slate-400" },
+  ];
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-ink">{data.name}</h1>
           <p className="text-sm text-ink-2">{data.address ?? "No address"}</p>
         </div>
-        {canManage && <Button onClick={() => setBulkOpen(true)}>+ Bulk-add rooms</Button>}
+        {canManage && (
+          <div className="flex gap-2">
+            {data.rooms.length > 0 && (
+              <Button
+                variant={isBulkDeleteMode ? "primary" : "secondary"}
+                onClick={() => {
+                  setIsBulkDeleteMode(!isBulkDeleteMode);
+                  setSelectedRoomIds(new Set());
+                }}
+              >
+                {isBulkDeleteMode ? "Exit Selection Mode" : "Bulk Delete Rooms"}
+              </Button>
+            )}
+            <Link href={`/properties/${id}/rooms/setup`}>
+              <Button>+ Bulk-add rooms</Button>
+            </Link>
+          </div>
+        )}
       </div>
 
-      {/* Legend with live counts — reads on a projector / in grayscale (spec §7). */}
-      <Card className="flex flex-wrap items-center gap-4 p-3">
-        {LEGEND.map((l) => (
-          <div key={l.status} className="flex items-center gap-2">
-            <BedTile bed={{ id: "", label: "•", status: l.status, blocked_reason: null }} />
-            <span className="text-sm font-semibold text-ink-2">
-              {l.label} <span className="tabular text-ink">{c[l.status]}</span>
-            </span>
-          </div>
-        ))}
-        <span className="ml-auto text-sm font-semibold text-ink-2">
-          Total <span className="tabular text-ink">{c.total}</span>
-        </span>
-      </Card>
+      {/* Interactive Stat Cards Legend */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+        {stats.map((s) => {
+          const isActive = statusFilter === s.filterVal;
+          return (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => setStatusFilter(isActive ? "all" : s.filterVal)}
+              className={`flex flex-col p-4 rounded-xl border text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md cursor-pointer ${
+                isActive ? s.activeClass : s.colorClass
+              }`}
+            >
+              <span className="text-xs font-bold text-ink-2 mb-1.5 uppercase tracking-wider flex items-center gap-1.5">
+                <span className={`h-2.5 w-2.5 rounded-full ${s.dotColor} shrink-0`} />
+                {s.label}
+              </span>
+              <span className="text-2xl font-black text-ink tabular">{s.count}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {data.rooms.length === 0 ? (
         <EmptyState
           icon="🛏️"
           title="No rooms yet"
           hint="Bulk-add a range of rooms (e.g. 101–110, 3 beds each) — under a minute."
-          action={canManage ? <Button onClick={() => setBulkOpen(true)}>+ Bulk-add rooms</Button> : undefined}
+          action={
+            canManage ? (
+              <Link href={`/properties/${id}/rooms/setup`}>
+                <Button>+ Bulk-add rooms</Button>
+              </Link>
+            ) : undefined
+          }
         />
       ) : (
-        floors.map(([floor, rooms]) => (
-          <div key={floor}>
-            <div className="caps-label mb-2">{floor}</div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {rooms.map((room) => (
-                <Card key={room.id} className="p-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-bold text-ink">Room {room.number}</span>
-                      {canManage && (
-                        <button
-                          onClick={() => setEditRoom(room)}
-                          className="text-xs text-accent hover:underline transition hover:scale-110"
-                          title="Edit Room Details &amp; Beds"
-                        >
-                          ⚙️
-                        </button>
-                      )}
-                    </div>
-                    <span className="text-xs text-ink-3">{formatMoney(room.default_rate_paise)}</span>
+        <>
+          {/* Advanced Filters Panel */}
+          <Card className="p-4 bg-surface border border-line space-y-4 shadow-sm">
+            <div className="flex flex-wrap items-end gap-4 justify-between">
+              <div className="flex flex-wrap items-end gap-4 flex-1">
+                <div className="flex flex-col gap-1.5 flex-1 min-w-[200px]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search Rooms</span>
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                      <svg className="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="Search room number..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="pl-9 pr-4 py-2 w-full rounded-lg border border-line bg-surface text-sm text-ink outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent min-h-[40px] transition-all"
+                    />
                   </div>
-                  <div className="mt-0.5 flex flex-wrap gap-1 text-[10px] font-semibold text-ink-3">
-                    {room.has_ac && <span>AC</span>}
-                    {room.has_balcony && <span>· Balcony</span>}
-                    {room.has_attached_bath && <span>· Attached bath</span>}
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {room.beds.map((bed) => (
-                      <BedTile key={bed.id} bed={bed} onClick={() => setSelectedBed({ bed, room })} />
+                </div>
+                
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sharing / Capacity</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { key: "all", label: "All" },
+                      { key: "1", label: "Single" },
+                      { key: "2", label: "Double" },
+                      { key: "3", label: "Triple" },
+                      { key: "4+", label: "4+" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setSharingFilter(opt.key)}
+                        className={`h-10 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                          sharingFilter === opt.key
+                            ? "border-accent bg-accent-soft text-accent-deep font-bold"
+                            : "border-line bg-surface text-ink-2 hover:bg-slate-50"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
                     ))}
                   </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-        ))
-      )}
+                </div>
 
-      {bulkOpen && (
-        <BulkAddModal
-          propertyId={id}
-          onClose={() => setBulkOpen(false)}
-          onDone={() => {
-            qc.invalidateQueries({ queryKey: ["grid", id] });
-            setBulkOpen(false);
-          }}
-        />
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Amenities</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { key: "ac", label: "AC", emoji: "❄️", state: filterAc, toggle: () => setFilterAc(!filterAc) },
+                      { key: "balcony", label: "Balcony", emoji: "🌅", state: filterBalcony, toggle: () => setFilterBalcony(!filterBalcony) },
+                      { key: "bath", label: "Attached Bath", emoji: "🛁", state: filterBath, toggle: () => setFilterBath(!filterBath) },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={opt.toggle}
+                        className={`inline-flex items-center gap-1 h-10 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                          opt.state
+                            ? "border-accent bg-accent-soft text-accent-deep font-bold"
+                            : "border-line bg-surface text-ink-2 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span>{opt.emoji}</span>
+                        <span>{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {(searchQuery !== "" || statusFilter !== "all" || sharingFilter !== "all" || filterAc || filterBalcony || filterBath) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setStatusFilter("all");
+                    setSharingFilter("all");
+                    setFilterAc(false);
+                    setFilterBalcony(false);
+                    setFilterBath(false);
+                  }}
+                  className="text-xs font-bold text-accent hover:text-accent-deep underline h-10 flex items-center cursor-pointer"
+                >
+                  Clear all filters
+                </button>
+              )}
+            </div>
+          </Card>
+
+          {floors.length === 0 ? (
+            <EmptyState
+              icon="🔍"
+              title="No matching rooms found"
+              hint="Try adjusting your filter settings or search query."
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setStatusFilter("all");
+                    setSharingFilter("all");
+                    setFilterAc(false);
+                    setFilterBalcony(false);
+                    setFilterBath(false);
+                  }}
+                >
+                  Reset Filters
+                </Button>
+              }
+            />
+          ) : (
+            floors.map(([floor, rooms]) => {
+              const fbeds = rooms.flatMap((r) => r.beds);
+              const occ = fbeds.filter((b) => b.status === "occupied").length;
+              const roomIdsOnFloor = rooms.map((r) => r.id);
+              const allSelectedOnFloor = roomIdsOnFloor.every((id) => selectedRoomIds.has(id));
+              const occRate = fbeds.length > 0 ? Math.round((occ / fbeds.length) * 100) : 0;
+
+              return (
+                <div key={floor} className="space-y-3">
+                  <div className="flex flex-col gap-1.5 mb-2 mt-4 first:mt-1 border-b border-line pb-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <h2 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider bg-slate-100 px-2 py-0.5 rounded">
+                          {floor}
+                        </h2>
+                        <span className="text-[11px] font-semibold text-slate-500">
+                          {rooms.length} rooms · {occ}/{fbeds.length} beds filled
+                        </span>
+                      </div>
+                      
+                      <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-slate-600">{occRate}% filled</span>
+                          <div className="w-16 bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                            <div className="bg-accent h-full rounded-full transition-all duration-300" style={{ width: `${occRate}%` }} />
+                          </div>
+                        </div>
+
+                        {isBulkDeleteMode && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRoomIds((prev) => {
+                                const next = new Set(prev);
+                                if (allSelectedOnFloor) {
+                                  roomIdsOnFloor.forEach((id) => next.delete(id));
+                                } else {
+                                  roomIdsOnFloor.forEach((id) => next.add(id));
+                                }
+                                return next;
+                              });
+                            }}
+                            className="text-[11px] font-semibold text-accent hover:text-accent-deep transition cursor-pointer"
+                          >
+                            {allSelectedOnFloor ? "Deselect floor" : "Select floor"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                    {rooms.map((room) => {
+                      const vacantCount = room.beds.filter((b) => b.status === "vacant").length;
+                      const occupiedCount = room.beds.filter((b) => b.status === "occupied").length;
+                      const noticeCount = room.beds.filter((b) => b.status === "notice").length;
+                      const blockedCount = room.beds.filter((b) => b.status === "blocked").length;
+
+                      let roomStatusPill = null;
+                      if (vacantCount > 0) {
+                        roomStatusPill = (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-250">
+                            {vacantCount} Vacant
+                          </span>
+                        );
+                      } else if (noticeCount > 0) {
+                        roomStatusPill = (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-250">
+                            {noticeCount} Notice
+                          </span>
+                        );
+                      } else if (blockedCount === room.beds.length) {
+                        roomStatusPill = (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
+                            Blocked
+                          </span>
+                        );
+                      } else {
+                        roomStatusPill = (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-250">
+                            Full
+                          </span>
+                        );
+                      }
+
+                      const roomAttrs = [
+                        room.has_ac && { label: "AC", emoji: "❄️", className: "bg-sky-50 text-sky-700 border-sky-100" },
+                        room.has_balcony && { label: "Balcony", emoji: "🌅", className: "bg-amber-50/50 text-amber-700 border-amber-100/50" },
+                        room.has_attached_bath && { label: "Bath", emoji: "🛁", className: "bg-indigo-50/50 text-indigo-700 border-indigo-100/50" },
+                      ].filter(Boolean) as { label: string; emoji: string; className: string }[];
+
+                      const isSelected = selectedRoomIds.has(room.id);
+
+                      return (
+                        <Card
+                          key={room.id}
+                          onClick={
+                            isBulkDeleteMode
+                              ? () => toggleRoomSelection(room.id)
+                              : undefined
+                          }
+                          className={`group p-3.5 transition-all duration-200 rounded-xl border ${
+                            isBulkDeleteMode
+                              ? isSelected
+                                ? "border-crit-text/60 bg-crit-bg/5 ring-1 ring-crit-text/40 shadow-sm cursor-pointer"
+                                : "hover:border-ink-3 cursor-pointer"
+                              : "border-line bg-surface hover:shadow-md hover:border-accent/30 hover:-translate-y-0.5 cursor-pointer"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              {isBulkDeleteMode && (
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  readOnly
+                                  className="h-4 w-4 rounded border-line text-crit-text accent-crit-text focus:ring-crit-text/45 cursor-pointer shrink-0"
+                                />
+                              )}
+                              <span className="text-sm font-bold text-ink">{room.number}</span>
+                              {!isBulkDeleteMode && canManage && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditRoom(room);
+                                  }}
+                                  className="inline-flex items-center justify-center h-6 w-6 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-500 opacity-0 group-hover:opacity-100 transition duration-150 cursor-pointer"
+                                  title="Edit room &amp; beds"
+                                >
+                                  ⚙
+                                </button>
+                              )}
+                            </div>
+                            {roomStatusPill}
+                          </div>
+
+                          <div className="mt-1 flex items-center justify-between">
+                            <span className="text-[10px] text-ink-3 uppercase font-semibold">Rent</span>
+                            <span className="tabular text-xs font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100">
+                              {formatMoney(room.default_rate_paise)}
+                            </span>
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap gap-1">
+                            {room.beds.map((bed) => (
+                              <BedTile
+                                key={bed.id}
+                                bed={bed}
+                                onClick={
+                                  isBulkDeleteMode
+                                    ? (e) => {
+                                        e.stopPropagation();
+                                        toggleRoomSelection(room.id);
+                                      }
+                                    : (e) => {
+                                        e.stopPropagation();
+                                        setSelectedBed({ bed, room });
+                                      }
+                                }
+                              />
+                            ))}
+                          </div>
+
+                          {room.beds.some((b) => (b.status === "occupied" || b.status === "notice") && b.tenant_name) && (
+                            <div className="mt-2.5 text-[11px] leading-relaxed text-ink-2 bg-slate-50 border border-slate-100 rounded-lg p-2">
+                              <span className="font-bold text-slate-500">Occupants: </span>
+                              <span className="font-semibold text-slate-700">
+                                {room.beds
+                                  .filter((b) => (b.status === "occupied" || b.status === "notice") && b.tenant_name)
+                                  .map((b) => `${b.tenant_name} (${b.label.split("-").pop()})`)
+                                  .join(", ")}
+                              </span>
+                            </div>
+                          )}
+                          
+                          {roomAttrs.length > 0 && (
+                            <div className="mt-3 flex flex-wrap gap-1">
+                              {roomAttrs.map((attr) => (
+                                <span key={attr.label} className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium border ${attr.className}`}>
+                                  <span>{attr.emoji}</span>
+                                  <span>{attr.label}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </>
       )}
 
       {selectedBed && (
@@ -160,111 +547,42 @@ export default function BedGridPage({ params }: { params: Promise<{ id: string }
           }}
         />
       )}
-    </div>
-  );
-}
 
-// ---------- Bulk add rooms ----------
-function BulkAddModal({
-  propertyId,
-  onClose,
-  onDone,
-}: {
-  propertyId: string;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const { push } = useToast();
-  const [form, setForm] = useState({
-    floor: "1st Floor",
-    start_number: 101,
-    end_number: 110,
-    beds_per_room: 3,
-    has_ac: false,
-    has_balcony: false,
-    has_attached_bath: false,
-    rate: 8500,
-  });
-
-  const body = () => ({
-    floor: form.floor,
-    start_number: Number(form.start_number),
-    end_number: Number(form.end_number),
-    beds_per_room: Number(form.beds_per_room),
-    has_ac: form.has_ac,
-    has_balcony: form.has_balcony,
-    has_attached_bath: form.has_attached_bath,
-    default_rate_paise: rupeesToPaise(Number(form.rate)),
-  });
-
-  const preview = useQuery({
-    queryKey: ["bulk-preview", propertyId, form],
-    queryFn: () =>
-      api<{ total_rooms: number; total_beds: number; rooms: { number: string; bed_labels: string[] }[] }>(
-        `/properties/${propertyId}/rooms/bulk/preview`,
-        { method: "POST", body: body() }
-      ),
-    retry: false,
-  });
-
-  const commit = useMutation({
-    mutationFn: () => api(`/properties/${propertyId}/rooms/bulk`, { method: "POST", body: body() }),
-    onSuccess: () => {
-      push(`Created ${preview.data?.total_rooms ?? ""} rooms`);
-      onDone();
-    },
-    onError: (e: Error) => push(e.message, "error"),
-  });
-
-  return (
-    <Modal open onClose={onClose} title="Bulk-add rooms" wide>
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Floor">
-          <TextInput value={form.floor} onChange={(e) => setForm({ ...form, floor: e.target.value })} />
-        </Field>
-        <Field label="Default rate (₹/month)">
-          <TextInput type="number" value={form.rate} onChange={(e) => setForm({ ...form, rate: Number(e.target.value) })} />
-        </Field>
-        <Field label="From room #">
-          <TextInput type="number" value={form.start_number} onChange={(e) => setForm({ ...form, start_number: Number(e.target.value) })} />
-        </Field>
-        <Field label="To room #">
-          <TextInput type="number" value={form.end_number} onChange={(e) => setForm({ ...form, end_number: Number(e.target.value) })} />
-        </Field>
-        <Field label="Beds per room">
-          <TextInput type="number" value={form.beds_per_room} onChange={(e) => setForm({ ...form, beds_per_room: Number(e.target.value) })} />
-        </Field>
-        <div className="flex items-end gap-4">
-          <Checkbox label="AC" checked={form.has_ac} onChange={(e) => setForm({ ...form, has_ac: e.target.checked })} />
-          <Checkbox label="Balcony" checked={form.has_balcony} onChange={(e) => setForm({ ...form, has_balcony: e.target.checked })} />
-          <Checkbox label="Attached bath" checked={form.has_attached_bath} onChange={(e) => setForm({ ...form, has_attached_bath: e.target.checked })} />
+      {isBulkDeleteMode && (
+        <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-xl border border-line bg-surface px-6 py-4 shadow-xl animate-slide-in">
+          <div className="text-sm font-semibold text-ink-2">
+            <span className="tabular text-crit-text font-bold">{selectedRoomIds.size}</span> rooms selected
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setIsBulkDeleteMode(false);
+                setSelectedRoomIds(new Set());
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={selectedRoomIds.size === 0}
+              onClick={() => {
+                if (
+                  confirm(
+                    `Are you sure you want to delete the selected ${selectedRoomIds.size} rooms and all their vacant/blocked beds?\n\nThis action cannot be undone.`
+                  )
+                ) {
+                  bulkDeleteMut.mutate();
+                }
+              }}
+              loading={bulkDeleteMut.isPending}
+            >
+              Delete Selected
+            </Button>
+          </div>
         </div>
-      </div>
-
-      <div className="mt-4 rounded-lg border border-line bg-bg p-3">
-        {preview.isError ? (
-          <p className="text-sm font-semibold text-crit-text">
-            {(preview.error as Error).message}
-          </p>
-        ) : preview.data ? (
-          <p className="text-sm text-ink">
-            Will create <b className="tabular">{preview.data.total_rooms}</b> rooms and{" "}
-            <b className="tabular">{preview.data.total_beds}</b> beds. First room{" "}
-            <b>{preview.data.rooms[0]?.number}</b> → beds{" "}
-            {preview.data.rooms[0]?.bed_labels.join(", ")}.
-          </p>
-        ) : (
-          <p className="text-sm text-ink-3">Preview…</p>
-        )}
-      </div>
-
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button onClick={() => commit.mutate()} loading={commit.isPending} disabled={!preview.data || preview.isError}>
-          Create {preview.data?.total_rooms ?? ""} rooms
-        </Button>
-      </div>
-    </Modal>
+      )}
+    </div>
   );
 }
 

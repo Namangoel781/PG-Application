@@ -4,10 +4,10 @@
  * (assertPropertyAccess) on top of the RLS org wall.
  */
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import type { Tx } from "@/lib/server/db/pools";
-import { bed, property, room, type Bed, type Property, type Room } from "@/lib/server/db/schema";
+import { bed, property, room, tenancy, tenant, type Bed, type Property, type Room } from "@/lib/server/db/schema";
 import { NotFound } from "@/lib/server/http/errors";
 import { assertPropertyAccess } from "@/lib/server/rbac/guards";
 import type { Principal } from "@/lib/server/rbac/principal";
@@ -19,17 +19,19 @@ export const toPropertyRead = (p: Property) => ({
   id: p.id,
   name: p.name,
   address: p.address,
+  property_type: p.propertyType,
   is_archived: p.isArchived,
 });
 
-export const bedOut = (b: Bed) => ({
+export const bedOut = (b: Bed, tenantName?: string | null) => ({
   id: b.id,
   label: b.label,
   status: b.status,
   blocked_reason: b.blockedReason,
+  tenant_name: tenantName || null,
 });
 
-export const roomOut = (r: Room, beds: Bed[]) => ({
+export const roomOut = (r: Room, beds: Bed[], tenantNamesByBedId?: Map<string, string>) => ({
   id: r.id,
   number: r.number,
   floor: r.floor,
@@ -38,7 +40,9 @@ export const roomOut = (r: Room, beds: Bed[]) => ({
   has_balcony: r.hasBalcony,
   has_attached_bath: r.hasAttachedBath,
   default_rate_paise: r.defaultRatePaise,
-  beds: [...beds].sort((a, b) => a.label.localeCompare(b.label)).map(bedOut),
+  beds: [...beds]
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .map((b) => bedOut(b, tenantNamesByBedId?.get(b.id))),
 });
 
 /** Load a property in the caller's org (RLS: other-org id -> not found) + property-scope guard. */
@@ -94,6 +98,28 @@ export async function buildGrid(tx: Tx, prop: Property) {
     ? await tx.select().from(bed).where(inArray(bed.roomId, roomIds))
     : [];
 
+  const bedIds = beds.map((b) => b.id);
+  const tenanciesWithTenants = bedIds.length
+    ? await tx
+        .select({
+          bedId: tenancy.bedId,
+          tenantName: tenant.fullName,
+        })
+        .from(tenancy)
+        .innerJoin(tenant, eq(tenancy.tenantId, tenant.id))
+        .where(
+          and(
+            inArray(tenancy.bedId, bedIds),
+            inArray(tenancy.status, ["active", "notice"])
+          )
+        )
+    : [];
+
+  const tenantNamesByBedId = new Map<string, string>();
+  for (const t of tenanciesWithTenants) {
+    tenantNamesByBedId.set(t.bedId, t.tenantName);
+  }
+
   const bedsByRoom = new Map<string, Bed[]>();
   for (const b of beds) {
     const list = bedsByRoom.get(b.roomId) ?? [];
@@ -109,7 +135,7 @@ export async function buildGrid(tx: Tx, prop: Property) {
 
   const roomsOut = [...rooms]
     .sort((a, b) => a.floor.localeCompare(b.floor) || a.number.localeCompare(b.number))
-    .map((r) => roomOut(r, bedsByRoom.get(r.id) ?? []));
+    .map((r) => roomOut(r, bedsByRoom.get(r.id) ?? [], tenantNamesByBedId));
 
   return { ...toPropertyRead(prop), rooms: roomsOut, counts };
 }

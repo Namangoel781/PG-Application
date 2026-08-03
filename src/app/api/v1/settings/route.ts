@@ -25,6 +25,7 @@ function settingsRead(o: Organisation) {
     gst_rate: o.gstRate,
     gst_type: o.gstType,
     gstin: o.gstin,
+    business_details: o.businessDetails ?? {},
     wa_templates: o.waTemplates,
   };
 }
@@ -51,6 +52,7 @@ const SettingsUpdate = z.object({
   gst_rate: z.number().optional(),
   gst_type: z.string().optional(),
   gstin: z.string().nullish(),
+  business_details: z.record(z.string()).optional(),
   wa_templates: z.record(z.string()).optional(),
 });
 
@@ -67,6 +69,7 @@ const COLS: Record<string, string> = {
   gst_rate: "gstRate",
   gst_type: "gstType",
   gstin: "gstin",
+  business_details: "businessDetails",
   wa_templates: "waTemplates",
 };
 

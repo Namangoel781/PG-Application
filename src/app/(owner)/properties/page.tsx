@@ -8,7 +8,7 @@ import type { Property } from "@/lib/types";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { Field, TextInput } from "@/components/ui/Field";
+import { Field, Select, TextInput } from "@/components/ui/Field";
 import { EmptyState, Skeleton } from "@/components/ui/Misc";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/lib/auth";
@@ -20,6 +20,7 @@ export default function PropertiesPage() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
+  const [propertyType, setPropertyType] = useState<"boys" | "girls" | "co-living">("co-living");
 
   const { data, isLoading } = useQuery({
     queryKey: ["properties"],
@@ -27,13 +28,18 @@ export default function PropertiesPage() {
   });
 
   const create = useMutation({
-    mutationFn: () => api<Property>("/properties", { method: "POST", body: { name, address: address || null } }),
+    mutationFn: () =>
+      api<Property>("/properties", {
+        method: "POST",
+        body: { name, address: address || null, property_type: propertyType },
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["properties"] });
       push(`Property "${name}" created`);
       setOpen(false);
       setName("");
       setAddress("");
+      setPropertyType("co-living");
     },
     onError: (e: Error) => push(e.message, "error"),
   });
@@ -66,10 +72,23 @@ export default function PropertiesPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((p) => (
             <Link key={p.id} href={`/properties/${p.id}`}>
-              <Card className="p-4 transition hover:border-accent">
-                <div className="text-base font-bold text-ink">{p.name}</div>
-                <div className="mt-1 text-xs text-ink-2">{p.address ?? "No address"}</div>
-                <div className="mt-3 text-xs font-semibold text-accent-deep">Open bed grid →</div>
+              <Card className="p-4 transition hover:border-accent flex flex-col justify-between h-full hover:shadow-sm">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-base font-bold text-ink leading-tight">{p.name}</div>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded capitalize shrink-0 border ${
+                      p.property_type === "boys"
+                        ? "bg-blue-50 text-blue-700 border-blue-200"
+                        : p.property_type === "girls"
+                        ? "bg-pink-50 text-pink-700 border-pink-200"
+                        : "bg-purple-50 text-purple-700 border-purple-200"
+                    }`}>
+                      {p.property_type === "co-living" ? "Co-living" : p.property_type}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-xs text-ink-2">{p.address ?? "No address"}</div>
+                </div>
+                <div className="mt-4 text-xs font-semibold text-accent-deep">Open bed grid →</div>
               </Card>
             </Link>
           ))}
@@ -90,7 +109,14 @@ export default function PropertiesPage() {
           <Field label="Address">
             <TextInput value={address} onChange={(e) => setAddress(e.target.value)} placeholder="A-12, Sector 62, Noida" />
           </Field>
-          <div className="flex justify-end gap-2">
+          <Field label="Property Type">
+            <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value as any)}>
+              <option value="co-living">Co-living</option>
+              <option value="boys">Boys</option>
+              <option value="girls">Girls</option>
+            </Select>
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" loading={create.isPending}>Create</Button>
           </div>

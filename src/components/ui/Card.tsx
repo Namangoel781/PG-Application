@@ -1,12 +1,17 @@
+import { HTMLAttributes } from "react";
+
 export function Card({
   children,
   className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+  ...props
+}: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={`rounded-xl border border-line/60 bg-surface shadow-sm shadow-ink/5 transition-all duration-300 ${className}`}>{children}</div>
+    <div
+      className={`rounded-xl border border-line/60 bg-surface shadow-sm shadow-ink/5 transition-all duration-300 ${className}`}
+      {...props}
+    >
+      {children}
+    </div>
   );
 }
 

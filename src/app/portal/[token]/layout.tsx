@@ -51,6 +51,7 @@ export default function TenantPortalLayout({ children }: { children: React.React
   const nav = [
     { href: `/portal/${token}`, label: "Portal Home", icon: "🏠" },
     { href: `/portal/${token}/history`, label: "Payment History", icon: "₹" },
+    { href: `/portal/${token}/agreement`, label: "Rent Agreement", icon: "📄" },
     { href: `/portal/${token}/complaints`, label: "Complaints", icon: "🛠" },
     { href: `/portal/${token}/announcements`, label: "Announcements", icon: "📣" },
   ];

@@ -102,22 +102,24 @@ export function FilterChips({
 }
 
 const bedTileCls: Record<BedStatus, string> = {
-  occupied: "bg-accent text-white border-accent",
-  vacant: "bg-vacant-bg text-vacant-text border-dashed border-vacant-text/50",
-  notice: "bg-warn-bg text-warn-text border-warn-text/40",
-  blocked: "bg-neutral-bg text-neutral-text border-neutral-text/30",
+  occupied: "bg-gradient-to-br from-blue-600 to-indigo-700 text-white border-indigo-700/45 shadow-sm shadow-indigo-100/50",
+  vacant: "bg-emerald-50 text-emerald-700 border-dashed border-emerald-300 hover:bg-emerald-100/50 shadow-sm shadow-emerald-50/50",
+  notice: "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100/50 shadow-sm shadow-amber-50/50",
+  blocked: "bg-slate-100 text-slate-500 border-slate-300 shadow-sm shadow-slate-50/50 hover:bg-slate-200/50",
 };
 
-export function BedTile({ bed, onClick }: { bed: Bed; onClick?: () => void }) {
+export function BedTile({ bed, onClick }: { bed: Bed; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void }) {
   const shortLabel = bed.label.split("-").pop();
   return (
     <button
+      type="button"
       onClick={onClick}
-      title={`${bed.label} · ${bed.status}`}
-      className={`flex h-[34px] w-[34px] items-center justify-center rounded-md border text-xs font-bold transition hover:brightness-105 ${bedTileCls[bed.status]}`}
+      title={`${bed.label} · ${bed.status}${bed.tenant_name ? ` · Tenant: ${bed.tenant_name}` : ""}`}
+      className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 shrink-0 ${bedTileCls[bed.status]}`}
       style={bed.status === "blocked" ? { backgroundImage: "repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(0,0,0,0.06) 4px, rgba(0,0,0,0.06) 8px)" } : undefined}
     >
       {shortLabel}
     </button>
   );
 }
+

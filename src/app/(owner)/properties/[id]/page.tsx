@@ -48,6 +48,21 @@ export default function BedGridPage({ params }: { params: Promise<{ id: string }
   const [filterBalcony, setFilterBalcony] = useState(false);
   const [filterBath, setFilterBath] = useState(false);
 
+  // Accordion state for floor grids
+  const [collapsedFloors, setCollapsedFloors] = useState<Set<string>>(new Set());
+
+  const toggleFloor = (floor: string) => {
+    setCollapsedFloors((prev) => {
+      const next = new Set(prev);
+      if (next.has(floor)) {
+        next.delete(floor);
+      } else {
+        next.add(floor);
+      }
+      return next;
+    });
+  };
+
   const canManage = me?.role === "org_owner";
 
   const toggleRoomSelection = (roomId: string) => {
@@ -131,6 +146,19 @@ export default function BedGridPage({ params }: { params: Promise<{ id: string }
       .sort((a, b) => floorRank(a[0]) - floorRank(b[0]))
       .map(([floor, rooms]) => [floor, [...rooms].sort((x, y) => roomNum(x) - roomNum(y))] as [string, Room[]]);
   }, [filteredRooms]);
+
+  const isAllCollapsed = useMemo(() => {
+    if (floors.length === 0) return false;
+    return floors.every(([floor]) => collapsedFloors.has(floor));
+  }, [floors, collapsedFloors]);
+
+  const toggleAllFloors = () => {
+    if (isAllCollapsed) {
+      setCollapsedFloors(new Set());
+    } else {
+      setCollapsedFloors(new Set(floors.map(([floor]) => floor)));
+    }
+  };
 
   if (isLoading) return <Skeleton className="h-96" />;
   if (!data) return <div className="text-sm text-crit-text">Property not found.</div>;
@@ -325,58 +353,98 @@ export default function BedGridPage({ params }: { params: Promise<{ id: string }
               }
             />
           ) : (
-            floors.map(([floor, rooms]) => {
-              const fbeds = rooms.flatMap((r) => r.beds);
-              const occ = fbeds.filter((b) => b.status === "occupied").length;
-              const roomIdsOnFloor = rooms.map((r) => r.id);
-              const allSelectedOnFloor = roomIdsOnFloor.every((id) => selectedRoomIds.has(id));
-              const occRate = fbeds.length > 0 ? Math.round((occ / fbeds.length) * 100) : 0;
+            <>
+              <div className="flex justify-end mt-4">
+                <button
+                  type="button"
+                  onClick={toggleAllFloors}
+                  className="text-xs font-bold text-accent hover:text-accent-deep transition duration-150 cursor-pointer flex items-center gap-1.5 bg-surface border border-line px-3 py-2 rounded-lg shadow-sm hover:shadow"
+                >
+                  {isAllCollapsed ? (
+                    <>
+                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 13l5 5 5-5M7 7l5 5 5-5" />
+                      </svg>
+                      Expand All
+                    </>
+                  ) : (
+                    <>
+                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 11l5-5 5 5M7 17l5-5 5 5" />
+                      </svg>
+                      Collapse All
+                    </>
+                  )}
+                </button>
+              </div>
 
-              return (
-                <div key={floor} className="space-y-3">
-                  <div className="flex flex-col gap-1.5 mb-2 mt-4 first:mt-1 border-b border-line pb-2">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <h2 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider bg-slate-100 px-2 py-0.5 rounded">
-                          {floor}
-                        </h2>
-                        <span className="text-[11px] font-semibold text-slate-500">
-                          {rooms.length} rooms · {occ}/{fbeds.length} beds filled
-                        </span>
-                      </div>
-                      
-                      <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-bold text-slate-600">{occRate}% filled</span>
-                          <div className="w-16 bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                            <div className="bg-accent h-full rounded-full transition-all duration-300" style={{ width: `${occRate}%` }} />
-                          </div>
-                        </div>
+              {floors.map(([floor, rooms]) => {
+                const isCollapsed = collapsedFloors.has(floor);
+                const fbeds = rooms.flatMap((r) => r.beds);
+                const occ = fbeds.filter((b) => b.status === "occupied").length;
+                const roomIdsOnFloor = rooms.map((r) => r.id);
+                const allSelectedOnFloor = roomIdsOnFloor.every((id) => selectedRoomIds.has(id));
+                const occRate = fbeds.length > 0 ? Math.round((occ / fbeds.length) * 100) : 0;
 
-                        {isBulkDeleteMode && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedRoomIds((prev) => {
-                                const next = new Set(prev);
-                                if (allSelectedOnFloor) {
-                                  roomIdsOnFloor.forEach((id) => next.delete(id));
-                                } else {
-                                  roomIdsOnFloor.forEach((id) => next.add(id));
-                                }
-                                return next;
-                              });
-                            }}
-                            className="text-[11px] font-semibold text-accent hover:text-accent-deep transition cursor-pointer"
+                return (
+                  <div key={floor} className="space-y-3">
+                    <div className="flex flex-col gap-1.5 mb-2 mt-4 first:mt-1 border-b border-line pb-2">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div
+                          className="flex items-center gap-2.5 cursor-pointer select-none group/floor"
+                          onClick={() => toggleFloor(floor)}
+                        >
+                          <svg
+                            className={`h-4 w-4 text-slate-400 transition-transform duration-200 group-hover/floor:text-slate-600 ${
+                              isCollapsed ? "-rotate-90" : ""
+                            }`}
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
                           >
-                            {allSelectedOnFloor ? "Deselect floor" : "Select floor"}
-                          </button>
-                        )}
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                          <h2 className="text-xs font-extrabold text-slate-700 uppercase tracking-wider bg-slate-100 px-2 py-0.5 rounded group-hover/floor:bg-slate-200 transition-colors">
+                            {floor}
+                          </h2>
+                          <span className="text-[11px] font-semibold text-slate-500 group-hover/floor:text-slate-700 transition-colors">
+                            {rooms.length} rooms · {occ}/{fbeds.length} beds filled
+                          </span>
+                        </div>
+                        
+                        <div className="flex items-center gap-4">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold text-slate-600">{occRate}% filled</span>
+                            <div className="w-16 bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                              <div className="bg-accent h-full rounded-full transition-all duration-300" style={{ width: `${occRate}%` }} />
+                            </div>
+                          </div>
+
+                          {isBulkDeleteMode && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedRoomIds((prev) => {
+                                  const next = new Set(prev);
+                                  if (allSelectedOnFloor) {
+                                    roomIdsOnFloor.forEach((id) => next.delete(id));
+                                  } else {
+                                    roomIdsOnFloor.forEach((id) => next.add(id));
+                                  }
+                                  return next;
+                                });
+                              }}
+                              className="text-[11px] font-semibold text-accent hover:text-accent-deep transition cursor-pointer"
+                            >
+                              {allSelectedOnFloor ? "Deselect floor" : "Select floor"}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                    {!isCollapsed && (
+                      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                     {rooms.map((room) => {
                       const vacantCount = room.beds.filter((b) => b.status === "vacant").length;
                       const occupiedCount = room.beds.filter((b) => b.status === "occupied").length;
@@ -514,12 +582,15 @@ export default function BedGridPage({ params }: { params: Promise<{ id: string }
                       );
                     })}
                   </div>
-                </div>
-              );
-            })
-          )}
-        </>
-      )}
+                )}
+              </div>
+            );
+          })
+        }
+      </>
+    )}
+  </>
+)}
 
       {selectedBed && (
         <BedPanel

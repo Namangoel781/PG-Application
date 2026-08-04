@@ -511,6 +511,29 @@ export const agreement = pgTable(
   }),
 );
 
+export const expense = pgTable(
+  "expense",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    propertyId: uuid("property_id")
+      .references(() => property.id, { onDelete: "cascade" })
+      .notNull(),
+    category: varchar("category", { length: 50 }).notNull(), // Maintenance, Utility, Salary, Rent, Taxes, Other
+    amountPaise: paise("amount_paise").notNull(),
+    spentOn: date("spent_on").notNull(),
+    description: varchar("description", { length: 500 }),
+    ...timestamps,
+  },
+  (t) => ({
+    orgIdx: index("ix_expense_org_id").on(t.orgId),
+    propertyIdx: index("ix_expense_property_id").on(t.propertyId),
+    spentOnIdx: index("ix_expense_spent_on").on(t.spentOn),
+  }),
+);
+
 // Convenient row-type exports.
 export type Organisation = typeof organisation.$inferSelect;
 export type Agreement = typeof agreement.$inferSelect;
@@ -525,6 +548,7 @@ export type Payment = typeof payment.$inferSelect;
 export type Complaint = typeof complaint.$inferSelect;
 export type Announcement = typeof announcement.$inferSelect;
 export type AuditLog = typeof auditLog.$inferSelect;
+export type Expense = typeof expense.$inferSelect;
 
 export const schema = {
   organisation,
@@ -542,4 +566,5 @@ export const schema = {
   auditLog,
   electricityReading,
   agreement,
+  expense,
 };

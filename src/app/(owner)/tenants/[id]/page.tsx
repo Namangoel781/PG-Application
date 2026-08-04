@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { Tenant, TenantDirectoryItem } from "@/lib/types";
+import type { Tenant, TenantDirectoryItem, Property, PropertyGrid } from "@/lib/types";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { Field, TextInput } from "@/components/ui/Field";
+import { Field, TextInput, Select } from "@/components/ui/Field";
 import { EmptyState, Skeleton } from "@/components/ui/Misc";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useToast } from "@/components/ui/Toast";
@@ -27,6 +27,14 @@ export default function TenantProfilePage() {
   const [editOpen, setEditOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [cashOpen, setCashOpen] = useState(false);
+  const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
+
+  // Transfer modal states
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [selectedPropertyId, setSelectedPropertyId] = useState("");
+  const [selectedBedId, setSelectedBedId] = useState("");
+  const [newRent, setNewRent] = useState("");
 
   // Form states for edit
   const [fullName, setFullName] = useState("");
@@ -64,6 +72,70 @@ export default function TenantProfilePage() {
   });
 
   const dirItem = directory?.find((t) => t.id === tenantId);
+
+  // Fetch properties for transfer selection
+  const { data: properties } = useQuery({
+    queryKey: ["properties"],
+    queryFn: () => api<Property[]>("/properties"),
+    enabled: transferOpen,
+  });
+
+  // Fetch selected property room grid
+  const { data: propertyGrid, isLoading: loadingGrid } = useQuery({
+    queryKey: ["property-grid-transfer", selectedPropertyId],
+    queryFn: () => api<PropertyGrid>(`/properties/${selectedPropertyId}`),
+    enabled: !!selectedPropertyId && transferOpen,
+  });
+
+  // Vacant beds from target property grid
+  const vacantByFloor = useMemo(() => {
+    const groups = new Map<string, { bedId: string; label: string; rate: number }[]>();
+    propertyGrid?.rooms.forEach((room) => {
+      room.beds.forEach((bed) => {
+        if (bed.status !== "vacant") return;
+        const floor = "Rooms";
+        if (!groups.has(floor)) groups.set(floor, []);
+        groups.get(floor)!.push({
+          bedId: bed.id,
+          label: `Room ${room.number} · Bed ${bed.label}`,
+          rate: room.default_rate_paise,
+        });
+      });
+    });
+    return groups;
+  }, [propertyGrid]);
+
+  const onBedChange = (bedId: string) => {
+    setSelectedBedId(bedId);
+    const rate = [...vacantByFloor.values()].flat().find((b) => b.bedId === bedId)?.rate;
+    if (rate != null) {
+      setNewRent((rate / 100).toString());
+    }
+  };
+
+  // Transfer Room mutation
+  const transferMutation = useMutation({
+    mutationFn: () => {
+      if (!dirItem?.tenancy_id) throw new Error("No active tenancy found");
+      return api(`/tenants/bookings/${dirItem.tenancy_id}/transfer`, {
+        method: "POST",
+        body: {
+          bed_id: selectedBedId,
+          agreed_rent_paise: Math.round(parseFloat(newRent) * 100),
+        },
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["tenants"] });
+      qc.invalidateQueries({ queryKey: ["tenant-detail", tenantId] });
+      push("Resident transferred successfully!");
+      setTransferOpen(false);
+      setSelectedPropertyId("");
+      setSelectedBedId("");
+      setNewRent("");
+    },
+    onError: (err: Error) => push(err.message, "error"),
+  });
 
   // Update Tenant details mutation
   const updateMutation = useMutation({
@@ -178,6 +250,26 @@ export default function TenantProfilePage() {
     onError: (err: Error) => push(err.message, "error"),
   });
 
+  // Record Cash Payment mutation
+  const recordCashMutation = useMutation({
+    mutationFn: (invoiceId: string) =>
+      api(`/payments/cash`, {
+        method: "POST",
+        body: {
+          invoice_id: invoiceId,
+          amount_paise: invoices?.find((x) => x.id === invoiceId)?.amount_paise,
+        },
+      }),
+    onSuccess: () => {
+      refetchInvoices();
+      refetchPayments();
+      qc.invalidateQueries({ queryKey: ["tenants"] });
+      push("Cash payment recorded & invoice marked paid.");
+      setCashOpen(false);
+    },
+    onError: (err: Error) => push(err.message, "error"),
+  });
+
 
   if (loadingTenant || loadingDirectory) {
     return (
@@ -211,6 +303,11 @@ export default function TenantProfilePage() {
           {dirItem?.status === "active" && (
             <Button variant="secondary" className="border-warn-text text-warn-text hover:bg-warn-bg/20" onClick={() => setNoticeOpen(true)}>
               Serve Notice
+            </Button>
+          )}
+          {(dirItem?.status === "active" || dirItem?.status === "notice") && (
+            <Button variant="secondary" onClick={() => setTransferOpen(true)}>
+              Transfer Room
             </Button>
           )}
           {(dirItem?.status === "active" || dirItem?.status === "notice") && (
@@ -300,18 +397,32 @@ export default function TenantProfilePage() {
                   ) : (
                     <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                       {invoices.map((inv) => (
-                        <div key={inv.id} className="p-3 border border-line rounded-lg flex justify-between items-center text-xs">
+                        <div key={inv.id} className="p-3 border border-line rounded-lg flex justify-between items-center text-xs gap-3">
                           <div>
                             <div className="font-bold text-ink">{inv.number}</div>
                             <div className="text-ink-3">{inv.period_month} · Due: {new Date(inv.due_date).toLocaleDateString()}</div>
                           </div>
-                          <div className="text-right">
+                          <div className="text-right flex flex-col items-end gap-1 shrink-0">
                             <div className="font-bold font-mono text-ink">{formatMoney(inv.amount_paise)}</div>
-                            <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold mt-1 ${
-                              inv.status === "paid" ? "bg-good-bg text-good-text" : "bg-warn-bg text-warn-text"
-                            }`}>
-                              {inv.status}
-                            </span>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                inv.status === "paid" ? "bg-good-bg text-good-text" : "bg-warn-bg text-warn-text"
+                              }`}>
+                                {inv.status}
+                              </span>
+                              {inv.status === "sent" && (
+                                <Button
+                                  variant="secondary"
+                                  className="px-1.5 py-0.5 text-[9px] h-6 min-h-0 border-good-text/25 text-good-text hover:bg-good-bg/10"
+                                  onClick={() => {
+                                    setSelectedInvoice(inv);
+                                    setCashOpen(true);
+                                  }}
+                                >
+                                  Collect Cash
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -585,6 +696,117 @@ export default function TenantProfilePage() {
             </Button>
             <Button type="submit" loading={checkoutMutation.isPending} className="bg-crit-text text-white">
               Settle &amp; Checkout
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Collect Cash Modal */}
+      <Modal open={cashOpen} onClose={() => setCashOpen(false)} title="Record Cash Payment">
+        <div className="space-y-4">
+          <p className="text-xs text-ink-2 font-medium">
+            Are you sure you want to record cash payment of{" "}
+            <span className="font-bold text-ink">{selectedInvoice && formatMoney(selectedInvoice.amount_paise)}</span> for{" "}
+            <span className="font-bold text-ink">{tenant.full_name}</span>? This will instantly settle the invoice dues.
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setCashOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="success"
+              onClick={() => selectedInvoice && recordCashMutation.mutate(selectedInvoice.id)}
+              loading={recordCashMutation.isPending}
+            >
+              Confirm Cash Received
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Room Transfer Modal */}
+      <Modal open={transferOpen} onClose={() => setTransferOpen(false)} title="Transfer Room / Bed">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            transferMutation.mutate();
+          }}
+          className="space-y-4"
+        >
+          <p className="text-xs text-ink-2 font-medium">
+            Move the resident to a vacant bed. This will free up the current bed and assign them to the new one.
+          </p>
+
+          <div className="p-3 border border-line rounded-lg bg-bg/25 text-xs space-y-1">
+            <div>
+              <span className="text-ink-3">Current Assignment:</span>
+            </div>
+            <div className="font-bold text-ink">
+              {dirItem?.property_name} · Room {dirItem?.room_number} · Bed {dirItem?.bed_label}
+            </div>
+            <div className="text-emerald-600 font-bold">
+              Rent: {dirItem?.agreed_rent_paise ? formatMoney(dirItem.agreed_rent_paise) : "₹0"} / mo
+            </div>
+          </div>
+
+          <Field label="Select Target Property">
+            <Select
+              value={selectedPropertyId}
+              onChange={(e) => {
+                setSelectedPropertyId(e.target.value);
+                setSelectedBedId("");
+                setNewRent("");
+              }}
+              required
+            >
+              <option value="">-- Choose Property --</option>
+              {properties?.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          {selectedPropertyId && (
+            <>
+              <Field label="Select Vacant Bed">
+                {loadingGrid ? (
+                  <div className="text-xs text-ink-3">Loading rooms...</div>
+                ) : (
+                  <Select value={selectedBedId} onChange={(e) => onBedChange(e.target.value)} required>
+                    <option value="">-- Choose Bed --</option>
+                    {[...vacantByFloor.entries()].map(([floor, list]) => (
+                      <optgroup key={floor} label={floor}>
+                        {list.map((b) => (
+                          <option key={b.bedId} value={b.bedId}>
+                            {b.label} ({formatMoney(b.rate)}/mo)
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+
+              <Field label="Agreed Monthly Rent (₹)">
+                <TextInput
+                  type="number"
+                  value={newRent}
+                  onChange={(e) => setNewRent(e.target.value)}
+                  placeholder="e.g. 8500"
+                  required
+                />
+              </Field>
+            </>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setTransferOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={transferMutation.isPending} disabled={!selectedBedId || !newRent}>
+              Confirm Transfer
             </Button>
           </div>
         </form>

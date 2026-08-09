@@ -7,14 +7,23 @@
  */
 import "server-only";
 
+function cleanEnvValue(v: string | undefined): string | undefined {
+  if (v === undefined) return undefined;
+  // Strip enclosing single or double quotes
+  if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+    return v.slice(1, -1);
+  }
+  return v;
+}
+
 function required(name: string): string {
-  const v = process.env[name];
+  const v = cleanEnvValue(process.env[name]);
   if (!v) throw new Error(`Missing required env var: ${name}`);
   return v;
 }
 
 function optional(name: string, fallback: string): string {
-  return process.env[name] ?? fallback;
+  return cleanEnvValue(process.env[name]) ?? fallback;
 }
 
 export const config = {
@@ -31,7 +40,7 @@ export const config = {
   // RLS-enforced connection (non-superuser `app_user`): every org-scoped handler.
   // Falls back to DATABASE_URL only for local convenience — NEVER in production.
   get appDatabaseUrl() {
-    return process.env.APP_DATABASE_URL ?? required("DATABASE_URL");
+    return cleanEnvValue(process.env.APP_DATABASE_URL) ?? required("DATABASE_URL");
   },
   appDbUser: optional("APP_DB_USER", "app_user"),
   get appDbPassword() {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { Property, Settings, Staff } from "@/lib/types";
+import type { Property, Settings, Staff, BankAccount, Role } from "@/lib/types";
 import { formatMoney, paiseToRupees, rupeesToPaise } from "@/lib/format";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Field, Select, TextInput } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Misc";
 import { useToast } from "@/components/ui/Toast";
+import { useAuth } from "@/lib/auth";
 
 export default function SettingsPage() {
   const qc = useQueryClient();
@@ -18,9 +19,144 @@ export default function SettingsPage() {
   const { data, isLoading } = useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings") });
   const [form, setForm] = useState<Partial<Settings>>({});
 
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<BankAccount | null>(null);
+  const [bankForm, setBankForm] = useState<Partial<BankAccount>>({});
+
+  const bd = form.business_details ?? {};
+  const setBd = (k: string, v: any) =>
+    setForm({ ...form, business_details: { ...bd, [k]: v } });
+
   useEffect(() => {
-    if (data) setForm(data);
+    if (data) {
+      let migratedBd = { ...data.business_details };
+      if (!migratedBd.bank_accounts || migratedBd.bank_accounts.length === 0) {
+        if (migratedBd.bank_name || migratedBd.account_number || migratedBd.ifsc) {
+          migratedBd.bank_accounts = [
+            {
+              id: "legacy-primary-account",
+              bank_name: migratedBd.bank_name || "",
+              account_holder: migratedBd.account_holder || "",
+              account_number: migratedBd.account_number || "",
+              ifsc: migratedBd.ifsc || "",
+              branch: migratedBd.branch || "",
+              is_primary: true,
+            }
+          ];
+        } else {
+          migratedBd.bank_accounts = [];
+        }
+      }
+      setForm({
+        ...data,
+        business_details: migratedBd
+      });
+    }
   }, [data]);
+
+  useEffect(() => {
+    if (modalOpen) {
+      if (editingAccount) {
+        setBankForm(editingAccount);
+      } else {
+        const currentAccounts = bd.bank_accounts ?? [];
+        setBankForm({
+          bank_name: "",
+          account_holder: "",
+          account_number: "",
+          ifsc: "",
+          branch: "",
+          is_primary: currentAccounts.length === 0,
+        });
+      }
+    }
+  }, [modalOpen, editingAccount]);
+
+  const saveAccount = (accountData: Omit<BankAccount, "id"> & { id?: string }) => {
+    const currentAccounts = bd.bank_accounts ?? [];
+    let updatedAccounts: BankAccount[] = [];
+
+    const isPrimary = accountData.is_primary || currentAccounts.length === 0;
+
+    if (accountData.id) {
+      // Edit existing
+      updatedAccounts = currentAccounts.map((acc) => {
+        if (acc.id === accountData.id) {
+          return {
+            ...acc,
+            ...accountData,
+            is_primary: isPrimary,
+          };
+        }
+        return {
+          ...acc,
+          is_primary: isPrimary ? false : acc.is_primary,
+        };
+      });
+    } else {
+      // Add new
+      const newAcc: BankAccount = {
+        id: `acc-${Date.now()}`,
+        bank_name: accountData.bank_name,
+        account_holder: accountData.account_holder,
+        account_number: accountData.account_number,
+        ifsc: accountData.ifsc,
+        branch: accountData.branch || "",
+        is_primary: isPrimary,
+      };
+
+      updatedAccounts = [
+        ...currentAccounts.map((acc) => ({
+          ...acc,
+          is_primary: isPrimary ? false : acc.is_primary,
+        })),
+        newAcc,
+      ];
+    }
+
+    // Ensure at least one account is primary if list is not empty
+    if (updatedAccounts.length > 0 && !updatedAccounts.some((acc) => acc.is_primary)) {
+      updatedAccounts[0].is_primary = true;
+    }
+
+    setBd("bank_accounts", updatedAccounts);
+    setModalOpen(false);
+    setEditingAccount(null);
+  };
+
+  const deleteAccount = (id: string) => {
+    const currentAccounts = bd.bank_accounts ?? [];
+    let updatedAccounts = currentAccounts.filter((acc) => acc.id !== id);
+
+    // If we deleted the primary account, mark another one as primary
+    if (updatedAccounts.length > 0 && !updatedAccounts.some((acc) => acc.is_primary)) {
+      updatedAccounts[0].is_primary = true;
+    }
+
+    setBd("bank_accounts", updatedAccounts);
+  };
+
+  const handleSaveBusinessDetails = () => {
+    const currentBd = { ...(form.business_details ?? {}) };
+    const accounts = currentBd.bank_accounts ?? [];
+    const primaryAcc = accounts.find((a) => a.is_primary) ?? accounts[0];
+
+    if (primaryAcc) {
+      currentBd.bank_name = primaryAcc.bank_name;
+      currentBd.account_holder = primaryAcc.account_holder;
+      currentBd.account_number = primaryAcc.account_number;
+      currentBd.ifsc = primaryAcc.ifsc;
+      currentBd.branch = primaryAcc.branch || "";
+    } else {
+      currentBd.bank_name = "";
+      currentBd.account_holder = "";
+      currentBd.account_number = "";
+      currentBd.ifsc = "";
+      currentBd.branch = "";
+    }
+
+    save.mutate({ business_details: currentBd });
+  };
 
   const save = useMutation({
     mutationFn: (patch: Partial<Settings>) => api<Settings>("/settings", { method: "PATCH", body: patch }),
@@ -30,10 +166,6 @@ export default function SettingsPage() {
     },
     onError: (e: Error) => push(e.message, "error"),
   });
-
-  const bd = form.business_details ?? {};
-  const setBd = (k: string, v: string) =>
-    setForm({ ...form, business_details: { ...bd, [k]: v } });
 
   if (isLoading || !data) return <Skeleton className="h-96" />;
 
@@ -157,24 +289,76 @@ export default function SettingsPage() {
           </Field>
         </div>
 
-        <div className="caps-label mb-3 mt-5 border-t border-line pt-4">Bank account</div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Bank name">
-            <TextInput value={bd.bank_name ?? ""} onChange={(e) => setBd("bank_name", e.target.value)} placeholder="e.g. HDFC Bank" />
-          </Field>
-          <Field label="Account holder name">
-            <TextInput value={bd.account_holder ?? ""} onChange={(e) => setBd("account_holder", e.target.value)} placeholder="Account holder" />
-          </Field>
-          <Field label="Account number">
-            <TextInput value={bd.account_number ?? ""} onChange={(e) => setBd("account_number", e.target.value)} placeholder="e.g. 50100XXXXXXXX" />
-          </Field>
-          <Field label="IFSC">
-            <TextInput value={bd.ifsc ?? ""} onChange={(e) => setBd("ifsc", e.target.value)} placeholder="e.g. HDFC0001234" />
-          </Field>
-          <Field label="Branch">
-            <TextInput value={bd.branch ?? ""} onChange={(e) => setBd("branch", e.target.value)} placeholder="e.g. Sector 62, Noida" />
-          </Field>
+        <div className="caps-label mb-3 mt-5 border-t border-line pt-4 flex items-center justify-between">
+          <span>Bank accounts</span>
+          <Button
+            type="button"
+            variant="secondary"
+            className="text-xs py-1 px-3 min-h-0"
+            onClick={() => {
+              setEditingAccount(null);
+              setModalOpen(true);
+            }}
+          >
+            + Add Bank Account
+          </Button>
         </div>
+
+        {/* List of bank accounts */}
+        {(!bd.bank_accounts || bd.bank_accounts.length === 0) ? (
+          <div className="text-center py-6 border border-dashed border-line rounded-lg text-ink-3 text-sm">
+            No bank accounts added yet. Click "+ Add Bank Account" to configure one.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {bd.bank_accounts.map((acc: BankAccount) => (
+              <div
+                key={acc.id}
+                className={`p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+                  acc.is_primary ? "border-accent bg-accent-soft/10" : "border-line bg-surface"
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm text-ink">{acc.bank_name}</span>
+                    {acc.is_primary && (
+                      <span className="text-[10px] font-bold text-accent bg-accent-soft px-1.5 py-0.5 rounded-full">
+                        Primary
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-xs text-ink-2 font-mono">
+                    <div><span className="text-ink-3 font-sans">Holder:</span> {acc.account_holder}</div>
+                    <div><span className="text-ink-3 font-sans">A/C:</span> {acc.account_number}</div>
+                    <div><span className="text-ink-3 font-sans">IFSC:</span> {acc.ifsc}</div>
+                    {acc.branch && <div><span className="text-ink-3 font-sans">Branch:</span> {acc.branch}</div>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 self-end sm:self-center">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="px-2.5 py-1 text-xs min-h-0"
+                    onClick={() => {
+                      setEditingAccount(acc);
+                      setModalOpen(true);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    className="px-2.5 py-1 text-xs min-h-0"
+                    onClick={() => deleteAccount(acc.id)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="mt-4">
           <Field label="Other details" hint="Any additional legal / registration notes">
@@ -189,7 +373,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="mt-3">
-          <Button onClick={() => save.mutate({ business_details: form.business_details ?? {} })} loading={save.isPending}>
+          <Button onClick={handleSaveBusinessDetails} loading={save.isPending}>
             Save business details
           </Button>
         </div>
@@ -278,6 +462,101 @@ export default function SettingsPage() {
       </Card>
 
       <StaffSection />
+
+      {/* Add/Edit Bank Account Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingAccount(null);
+        }}
+        title={editingAccount ? "Edit Bank Account" : "Add Bank Account"}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveAccount({
+              id: bankForm.id,
+              bank_name: bankForm.bank_name || "",
+              account_holder: bankForm.account_holder || "",
+              account_number: bankForm.account_number || "",
+              ifsc: bankForm.ifsc || "",
+              branch: bankForm.branch || "",
+              is_primary: bankForm.is_primary || false,
+            });
+          }}
+          className="space-y-4"
+        >
+          <Field label="Bank Name">
+            <TextInput
+              value={bankForm.bank_name ?? ""}
+              onChange={(e) => setBankForm({ ...bankForm, bank_name: e.target.value })}
+              placeholder="e.g. HDFC Bank"
+              required
+            />
+          </Field>
+          <Field label="Account Holder Name">
+            <TextInput
+              value={bankForm.account_holder ?? ""}
+              onChange={(e) => setBankForm({ ...bankForm, account_holder: e.target.value })}
+              placeholder="e.g. Rajesh Kumar"
+              required
+            />
+          </Field>
+          <Field label="Account Number">
+            <TextInput
+              value={bankForm.account_number ?? ""}
+              onChange={(e) => setBankForm({ ...bankForm, account_number: e.target.value })}
+              placeholder="e.g. 50100XXXXXXXX"
+              required
+            />
+          </Field>
+          <Field label="IFSC Code">
+            <TextInput
+              value={bankForm.ifsc ?? ""}
+              onChange={(e) => setBankForm({ ...bankForm, ifsc: e.target.value })}
+              placeholder="e.g. HDFC0001234"
+              required
+            />
+          </Field>
+          <Field label="Branch (Optional)">
+            <TextInput
+              value={bankForm.branch ?? ""}
+              onChange={(e) => setBankForm({ ...bankForm, branch: e.target.value })}
+              placeholder="e.g. Sector 62, Noida"
+            />
+          </Field>
+          <div className="flex items-center gap-2 pt-2">
+            <input
+              type="checkbox"
+              id="is_primary"
+              checked={bankForm.is_primary ?? false}
+              disabled={editingAccount?.is_primary || (bd.bank_accounts ?? []).length === 0}
+              onChange={(e) => setBankForm({ ...bankForm, is_primary: e.target.checked })}
+              className="rounded border-line bg-surface text-accent focus:ring-accent"
+            />
+            <label htmlFor="is_primary" className="text-xs text-ink-2 select-none cursor-pointer">
+              Set as primary bank account
+            </label>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4 border-t border-line">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setModalOpen(false);
+                setEditingAccount(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit">
+              {editingAccount ? "Save Changes" : "Add Account"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
@@ -285,12 +564,34 @@ export default function SettingsPage() {
 function StaffSection() {
   const qc = useQueryClient();
   const { push } = useToast();
+  const { me } = useAuth();
+
   const [open, setOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
 
   const { data: staff } = useQuery({ queryKey: ["staff"], queryFn: () => api<Staff[]>("/settings/staff") });
   const { data: properties } = useQuery({ queryKey: ["properties"], queryFn: () => api<Property[]>("/properties") });
 
-  const [f, setF] = useState({ email: "", password: "", full_name: "", phone: "", discountRupees: 1000, propertyId: "" });
+  const [f, setF] = useState({
+    email: "",
+    password: "",
+    full_name: "",
+    phone: "",
+    discountRupees: 1000,
+    propertyId: "",
+    role: "property_manager" as Role,
+  });
+
+  const [editF, setEditF] = useState({
+    id: "",
+    full_name: "",
+    phone: "",
+    role: "property_manager" as Role,
+    propertyId: "",
+    discountRupees: 1000,
+    password: "",
+  });
 
   const invite = useMutation({
     mutationFn: () =>
@@ -301,69 +602,213 @@ function StaffSection() {
           password: f.password,
           full_name: f.full_name,
           phone: f.phone || null,
-          property_id: f.propertyId,
-          discount_limit_paise: rupeesToPaise(f.discountRupees),
+          role: f.role,
+          property_id: f.role === "org_owner" ? null : f.propertyId,
+          discount_limit_paise: f.role === "org_owner" ? 0 : rupeesToPaise(f.discountRupees),
         },
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["staff"] });
       push(`Invited ${f.full_name}`);
       setOpen(false);
-      setF({ email: "", password: "", full_name: "", phone: "", discountRupees: 1000, propertyId: "" });
+      setF({ email: "", password: "", full_name: "", phone: "", discountRupees: 1000, propertyId: "", role: "property_manager" });
     },
     onError: (e: Error) => push(e.message, "error"),
   });
+
+  const updateStaff = useMutation({
+    mutationFn: () =>
+      api<Staff>(`/settings/staff/${editF.id}`, {
+        method: "PATCH",
+        body: {
+          full_name: editF.full_name,
+          phone: editF.phone || null,
+          role: editF.role,
+          property_id: editF.role === "org_owner" ? null : editF.propertyId,
+          discount_limit_paise: editF.role === "org_owner" ? 0 : rupeesToPaise(editF.discountRupees),
+          password: editF.password || undefined,
+        },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["staff"] });
+      push(`Updated details for ${editF.full_name}`);
+      setEditOpen(false);
+      setEditingStaff(null);
+    },
+    onError: (e: Error) => push(e.message, "error"),
+  });
+
+  const deleteStaff = useMutation({
+    mutationFn: (id: string) =>
+      api(`/settings/staff/${id}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["staff"] });
+      push("Staff member deleted successfully");
+      setEditOpen(false);
+      setEditingStaff(null);
+    },
+    onError: (e: Error) => push(e.message, "error"),
+  });
+
+  const handleOpenEdit = (s: Staff) => {
+    setEditingStaff(s);
+    setEditF({
+      id: s.id,
+      full_name: s.full_name,
+      phone: s.phone || "",
+      role: s.role,
+      propertyId: s.property_id || "",
+      discountRupees: paiseToRupees(s.discount_limit_paise),
+      password: "",
+    });
+    setEditOpen(true);
+  };
 
   const propName = (id: string | null) => properties?.find((p) => p.id === id)?.name ?? "—";
 
   return (
     <Card className="p-5">
       <div className="mb-3 flex items-center justify-between">
-        <span className="caps-label">Staff (managers)</span>
-        <Button variant="secondary" onClick={() => setOpen(true)}>+ Invite manager</Button>
+        <span className="caps-label">Staff & Co-Owners</span>
+        <Button variant="secondary" onClick={() => setOpen(true)}>+ Invite member</Button>
       </div>
       {!staff || staff.length === 0 ? (
-        <p className="text-sm text-ink-3">No managers yet.</p>
+        <p className="text-sm text-ink-3">No staff members yet.</p>
       ) : (
         <div className="divide-y divide-line">
           {staff.map((s) => (
             <div key={s.id} className="flex items-center justify-between py-2 text-sm">
               <div>
-                <div className="font-semibold text-ink">{s.full_name}</div>
+                <div className="flex items-center font-semibold text-ink">
+                  {s.full_name}
+                  {s.role === "org_owner" && (
+                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent-soft text-accent-deep ml-2 shadow-sm">
+                      Co-owner
+                    </span>
+                  )}
+                  {s.id === me?.id && (
+                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-bg text-ink-3 ml-2 border border-line">
+                      You
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs text-ink-2">{s.email}</div>
               </div>
-              <div className="text-right text-xs text-ink-2">
-                <div>{propName(s.property_id)}</div>
-                <div className="tabular">Discount ≤ {formatMoney(s.discount_limit_paise)}</div>
+              <div className="flex items-center gap-4">
+                <div className="text-right text-xs text-ink-2">
+                  {s.role === "org_owner" ? (
+                    <div>All Properties Access</div>
+                  ) : (
+                    <>
+                      <div>{propName(s.property_id)}</div>
+                      <div className="tabular">Discount ≤ {formatMoney(s.discount_limit_paise)}</div>
+                    </>
+                  )}
+                </div>
+                {s.id !== me?.id && (
+                  <Button variant="secondary" className="px-2.5 py-1 text-xs min-h-0" onClick={() => handleOpenEdit(s)}>
+                    Manage Access
+                  </Button>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Invite manager">
+      {/* Invite Member Modal */}
+      <Modal open={open} onClose={() => setOpen(false)} title="Invite team member">
         <form onSubmit={(e) => { e.preventDefault(); invite.mutate(); }} className="space-y-4">
+          <Field label="Role">
+            <Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
+              <option value="property_manager">Property Manager (Locked to single property)</option>
+              <option value="org_owner">Co-owner (All properties + settings access)</option>
+            </Select>
+          </Field>
           <Field label="Full name"><TextInput value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} required /></Field>
           <Field label="Email"><TextInput type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></Field>
           <Field label="Phone (WhatsApp)"><TextInput value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
           <Field label="Temporary password"><TextInput value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></Field>
-          <Field label="Discount limit (₹)" hint="Max discount vs default rate this manager may apply">
-            <TextInput type="number" value={f.discountRupees} onChange={(e) => setF({ ...f, discountRupees: Number(e.target.value) })} />
-          </Field>
-          <Field label="Assigned property" hint="A manager is bound to exactly one property">
-            <Select value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })} required>
-              <option value="" disabled>Select a property…</option>
-              {properties?.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </Select>
-            {(!properties || properties.length === 0) && <span className="text-xs text-ink-3">Add a property first.</span>}
-          </Field>
-          <div className="flex justify-end gap-2">
+          
+          {f.role === "property_manager" && (
+            <>
+              <Field label="Discount limit (₹)" hint="Max discount vs default rate this manager may apply">
+                <TextInput type="number" value={f.discountRupees} onChange={(e) => setF({ ...f, discountRupees: Number(e.target.value) })} />
+              </Field>
+              <Field label="Assigned property" hint="A manager is bound to exactly one property">
+                <Select value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })} required>
+                  <option value="" disabled>Select a property…</option>
+                  {properties?.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </Select>
+                {(!properties || properties.length === 0) && <span className="text-xs text-ink-3">Add a property first.</span>}
+              </Field>
+            </>
+          )}
+
+          <div className="flex justify-end gap-2 pt-4 border-t border-line">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" loading={invite.isPending}>Invite</Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Edit / Manage Access Modal */}
+      <Modal open={editOpen} onClose={() => { setEditOpen(false); setEditingStaff(null); }} title="Manage access details">
+        {editingStaff && (
+          <form onSubmit={(e) => { e.preventDefault(); updateStaff.mutate(); }} className="space-y-4">
+            <div className="bg-bg/40 p-3 rounded-lg border border-line text-xs text-ink-2 space-y-1">
+              <div><strong>Staff email:</strong> {editingStaff.email}</div>
+              <div><strong>Status:</strong> {editingStaff.is_active ? "Active" : "Suspended"}</div>
+            </div>
+
+            <Field label="Role">
+              <Select value={editF.role} onChange={(e) => setEditF({ ...editF, role: e.target.value as Role })}>
+                <option value="property_manager">Property Manager (Locked to single property)</option>
+                <option value="org_owner">Co-owner (All properties + settings access)</option>
+              </Select>
+            </Field>
+
+            <Field label="Full name"><TextInput value={editF.full_name} onChange={(e) => setEditF({ ...editF, full_name: e.target.value })} required /></Field>
+            <Field label="Phone (WhatsApp)"><TextInput value={editF.phone} onChange={(e) => setEditF({ ...editF, phone: e.target.value })} /></Field>
+            <Field label="Reset password (Optional)" hint="Leave blank to keep the current password">
+              <TextInput value={editF.password} onChange={(e) => setEditF({ ...editF, password: e.target.value })} placeholder="Enter new password..." />
+            </Field>
+
+            {editF.role === "property_manager" && (
+              <>
+                <Field label="Discount limit (₹)" hint="Max discount vs default rate this manager may apply">
+                  <TextInput type="number" value={editF.discountRupees} onChange={(e) => setEditF({ ...editF, discountRupees: Number(e.target.value) })} />
+                </Field>
+                <Field label="Assigned property" hint="A manager is bound to exactly one property">
+                  <Select value={editF.propertyId} onChange={(e) => setEditF({ ...editF, propertyId: e.target.value })} required>
+                    <option value="" disabled>Select a property…</option>
+                    {properties?.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </Select>
+                </Field>
+              </>
+            )}
+
+            <div className="flex items-center justify-between pt-4 border-t border-line">
+              <Button type="button" variant="danger" loading={deleteStaff.isPending} onClick={() => {
+                if (confirm(`Are you sure you want to completely remove ${editingStaff.full_name} from this organisation?`)) {
+                  deleteStaff.mutate(editingStaff.id);
+                }
+              }}>
+                Delete Staff
+              </Button>
+              <div className="flex gap-2">
+                <Button type="button" variant="secondary" onClick={() => { setEditOpen(false); setEditingStaff(null); }}>Cancel</Button>
+                <Button type="submit" loading={updateStaff.isPending}>Save Changes</Button>
+              </div>
+            </div>
+          </form>
+        )}
       </Modal>
     </Card>
   );

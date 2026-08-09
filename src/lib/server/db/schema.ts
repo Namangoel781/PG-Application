@@ -534,6 +534,30 @@ export const expense = pgTable(
   }),
 );
 
+export const lead = pgTable(
+  "lead",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    propertyId: uuid("property_id")
+      .references(() => property.id, { onDelete: "cascade" })
+      .notNull(),
+    fullName: varchar("full_name", { length: 200 }).notNull(),
+    phone: varchar("phone", { length: 20 }).notNull(),
+    email: varchar("email", { length: 255 }),
+    source: varchar("source", { length: 50 }).default("other").notNull(),
+    status: varchar("status", { length: 30 }).default("new").notNull(),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => ({
+    orgIdx: index("ix_lead_org_id").on(t.orgId),
+    propertyIdx: index("ix_lead_property_id").on(t.propertyId),
+  }),
+);
+
 // Convenient row-type exports.
 export type Organisation = typeof organisation.$inferSelect;
 export type Agreement = typeof agreement.$inferSelect;
@@ -549,6 +573,7 @@ export type Complaint = typeof complaint.$inferSelect;
 export type Announcement = typeof announcement.$inferSelect;
 export type AuditLog = typeof auditLog.$inferSelect;
 export type Expense = typeof expense.$inferSelect;
+export type Lead = typeof lead.$inferSelect;
 
 export const schema = {
   organisation,
@@ -567,4 +592,5 @@ export const schema = {
   electricityReading,
   agreement,
   expense,
+  lead,
 };

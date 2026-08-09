@@ -14,6 +14,7 @@ export const PERMISSIONS: Record<string, Set<string>> = {
     "payments:*", "invoices:*", "complaints:*", "documents:*",
     "announcements:*", "managers:*", "reports:*", "expenses:*",
     "financials:read", "financials:export", "org_settings:*",
+    "leads:*",
   ]),
   property_manager: new Set([
     "properties:read", "rooms:read", "rooms:update",
@@ -26,6 +27,7 @@ export const PERMISSIONS: Record<string, Set<string>> = {
     "documents:read", "documents:update", "documents:verify",
     "announcements:create", "announcements:read", "announcements:update",
     "reports:read", "expenses:*", // operational reports and expenses
+    "leads:*",
     // NO financials:*  -> no P&L, revenue
   ]),
   tenant: new Set([

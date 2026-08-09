@@ -69,6 +69,16 @@ export interface Settings {
   wa_templates: Record<string, string>;
 }
 
+export interface BankAccount {
+  id: string;
+  bank_name: string;
+  account_holder: string;
+  account_number: string;
+  ifsc: string;
+  branch?: string;
+  is_primary: boolean;
+}
+
 export interface BusinessDetails {
   legal_name?: string;
   cin?: string;
@@ -89,7 +99,8 @@ export interface BusinessDetails {
   deposit_refund_days?: string;
   electricity_mode?: string;
   house_rules?: string;
-  [key: string]: string | undefined;
+  bank_accounts?: BankAccount[];
+  [key: string]: any;
 }
 
 export interface Staff {

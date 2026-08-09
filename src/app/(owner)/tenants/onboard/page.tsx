@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Property, PropertyGrid, Bed } from "@/lib/types";
@@ -47,6 +47,30 @@ export default function OnboardTenantPage() {
   ]);
 
   const [magicLink, setMagicLink] = useState("");
+  const [leadId, setLeadId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      setLeadId(params.get("lead_id"));
+    }
+  }, []);
+
+  const { data: leadData } = useQuery({
+    queryKey: ["lead", leadId],
+    queryFn: () => api<any>(`/leads/${leadId}`),
+    enabled: !!leadId,
+  });
+
+  useEffect(() => {
+    if (leadData) {
+      setFullName(leadData.full_name || "");
+      setPhone(leadData.phone || "");
+      if (leadData.property_id) {
+        setSelectedPropertyId(leadData.property_id);
+      }
+    }
+  }, [leadData]);
 
   const { data: properties } = useQuery({
     queryKey: ["properties"],
@@ -160,6 +184,9 @@ export default function OnboardTenantPage() {
     onSuccess: (data) => {
       setMagicLink(`${window.location.origin}/portal/${data.magic_token}`);
       push("Resident onboarded 🎉");
+      if (leadId) {
+        api(`/leads/${leadId}`, { method: "PATCH", body: { status: "onboarded" } }).catch(() => {});
+      }
     },
     onError: (e: Error) => push(e.message, "error"),
   });

@@ -39,7 +39,7 @@ export default function TenantsDirectoryPage() {
       const formData = new FormData();
       formData.append("file", uploadFile);
 
-      const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api/v1";
+      const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api/v1";
       const token = localStorage.getItem("pg_access");
 
       const response = await fetch(`${API_BASE}/tenants/excel-import`, {
@@ -174,11 +174,25 @@ export default function TenantsDirectoryPage() {
           }}
           className="space-y-4"
         >
+          <div className="rounded-lg border border-accent/20 bg-accent-soft/30 p-3 text-xs text-ink-2 space-y-2">
+            <div>
+              <p className="font-semibold text-ink mb-1">Need a template?</p>
+              <p>Download our pre-formatted sample Excel sheet, add your data, and upload it below.</p>
+            </div>
+            <a 
+              href="/sample_tenants.xlsx" 
+              download="sample_tenants.xlsx"
+              className="inline-flex items-center gap-1.5 font-semibold text-accent hover:text-accent-deep hover:underline"
+            >
+              📥 Download Sample Excel Template
+            </a>
+          </div>
+
           <p className="text-xs text-ink-2">
-            Upload an Excel sheet (.xlsx, .xls) containing the following columns:
+            Ensure your Excel sheet includes the correct headers:
             <br />
-            <code className="text-accent bg-bg px-1 py-0.5 rounded font-mono text-[10px]">
-              full_name | phone | property_name | room_number | bed_label | agreed_rent | deposit | join_date
+            <code className="text-accent bg-bg px-1.5 py-0.5 rounded font-mono text-[10px] block mt-1 overflow-x-auto whitespace-nowrap">
+              Full Name | Phone | Property | Room Number | Bed Label | Rent | Deposit | Join Date | Prorata Mode | Emergency Contact Name | Emergency Contact Phone | Parent Contact Name | Parent Contact Phone
             </code>
           </p>
 

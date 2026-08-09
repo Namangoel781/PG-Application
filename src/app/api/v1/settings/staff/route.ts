@@ -1,11 +1,11 @@
-/** GET/POST /api/v1/settings/staff — list + invite property managers (settings.py). */
+/** GET/POST /api/v1/settings/staff — list + invite staff (settings.py). */
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 
 import { property, userAccount, type UserAccount } from "@/lib/server/db/schema";
 import { hashPassword } from "@/lib/server/auth/password";
 import { parseBody } from "@/lib/server/http/body";
-import { Conflict, NotFound, json } from "@/lib/server/http/errors";
+import { Conflict, NotFound, BadRequest, json } from "@/lib/server/http/errors";
 import { orgRoute } from "@/lib/server/http/handler";
 import { recordAudit } from "@/lib/server/services/audit";
 
@@ -29,7 +29,10 @@ export const GET = orgRoute("managers:read", async ({ principal, tx }) => {
     .select()
     .from(userAccount)
     .where(
-      and(eq(userAccount.orgId, principal.orgId!), eq(userAccount.role, "property_manager")),
+      and(
+        eq(userAccount.orgId, principal.orgId!),
+        or(eq(userAccount.role, "property_manager"), eq(userAccount.role, "org_owner")),
+      ),
     );
   return json(rows.map(staffRead));
 });
@@ -39,16 +42,22 @@ const StaffCreate = z.object({
   password: z.string().min(1),
   full_name: z.string().min(1).max(200),
   phone: z.string().max(20).nullish(),
-  property_id: z.string().uuid(),
+  role: z.enum(["org_owner", "property_manager"]).default("property_manager"),
+  property_id: z.string().uuid().nullish(),
   discount_limit_paise: z.number().int().min(0).default(0),
 });
 
 export const POST = orgRoute("managers:create", async ({ req, principal, tx }) => {
   const body = await parseBody(req, StaffCreate);
 
-  // A manager is bound to exactly ONE property (1:1), which must be in this org (RLS).
-  const [prop] = await tx.select().from(property).where(eq(property.id, body.property_id)).limit(1);
-  if (!prop) throw NotFound("Property not found");
+  let propertyId: string | null = null;
+  if (body.role === "property_manager") {
+    if (!body.property_id) throw BadRequest("Property assignment is required for manager role");
+    propertyId = body.property_id;
+    // Verify property exists
+    const [prop] = await tx.select().from(property).where(eq(property.id, propertyId)).limit(1);
+    if (!prop) throw NotFound("Property not found");
+  }
 
   const email = body.email.toLowerCase();
   const [dup] = await tx
@@ -59,21 +68,21 @@ export const POST = orgRoute("managers:create", async ({ req, principal, tx }) =
   if (dup) throw Conflict("Email already in use");
 
   try {
-    const [manager] = await tx
+    const [staff] = await tx
       .insert(userAccount)
       .values({
         email,
         fullName: body.full_name,
         phone: body.phone ?? null,
         passwordHash: await hashPassword(body.password),
-        role: "property_manager",
+        role: body.role,
         orgId: principal.orgId!,
-        propertyId: body.property_id,
+        propertyId,
         discountLimitPaise: body.discount_limit_paise,
       })
       .returning();
-    await recordAudit(tx, principal, "staff.invite", "user", manager.id, null, { email });
-    return json(staffRead(manager), 201);
+    await recordAudit(tx, principal, "staff.invite", "user", staff.id, null, { email, role: body.role });
+    return json(staffRead(staff), 201);
   } catch (err) {
     const e = err as { code?: string; constraint_name?: string };
     if (e.code === "23505") {
@@ -81,7 +90,7 @@ export const POST = orgRoute("managers:create", async ({ req, principal, tx }) =
         throw Conflict("That property already has a manager");
       }
       if (e.constraint_name === "uq_user_email") throw Conflict("Email already in use");
-      throw Conflict("Conflict creating manager");
+      throw Conflict("Conflict creating staff account");
     }
     throw err;
   }

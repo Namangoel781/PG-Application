@@ -10,6 +10,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: "▦" },
   { href: "/properties", label: "Properties", icon: "▤" },
   { href: "/tenants", label: "Tenants", icon: "◍" },
+  { href: "/leads", label: "Lead Center", icon: "◈" },
   { href: "/agreements", label: "Agreements", icon: "▤" },
   { href: "/billing", label: "Billing", icon: "₹" },
   { href: "/expenses", label: "Expenses", icon: "❖" },

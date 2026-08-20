@@ -7,13 +7,12 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Field, TextInput, Select } from "@/components/ui/Field";
-import { Skeleton } from "@/components/ui/Misc";
+import { Skeleton, EmptyState } from "@/components/ui/Misc";
+import { StatusPill } from "@/components/ui/StatusPill";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/lib/auth";
-import type { Property } from "@/lib/types";
-
-const formatMoney = (p: number) =>
-  "₹" + (p / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+import type { Property, PaymentTransactionItem } from "@/lib/types";
+import { formatMoney } from "@/lib/format";
 
 interface InvoiceItem {
   id: string;
@@ -32,6 +31,9 @@ export default function BillingPage() {
   const { me } = useAuth();
   const qc = useQueryClient();
   const { push } = useToast();
+
+  // Active view tab: 'invoices' | 'approvals' | 'ledger'
+  const [activeTab, setActiveTab] = useState<"invoices" | "approvals" | "ledger">("invoices");
 
   // Modals state
   const [sweepOpen, setSweepOpen] = useState(false);
@@ -76,7 +78,7 @@ export default function BillingPage() {
     enabled: !!selectedPropertyId,
   });
 
-  const { data: invoices, isLoading, refetch: refetchInvoices } = useQuery({
+  const { data: invoices, isLoading: loadingInvoices, refetch: refetchInvoices } = useQuery({
     queryKey: ["invoices", filterStatus, filterMonth],
     queryFn: () => {
       const params = new URLSearchParams();
@@ -84,6 +86,11 @@ export default function BillingPage() {
       if (filterMonth) params.append("period_month", filterMonth);
       return api<InvoiceItem[]>(`/invoices?${params.toString()}`);
     },
+  });
+
+  const { data: allPayments, isLoading: loadingPayments, refetch: refetchPayments } = useQuery({
+    queryKey: ["all-payments"],
+    queryFn: () => api<PaymentTransactionItem[]>("/payments"),
   });
 
   // Mutations
@@ -135,8 +142,32 @@ export default function BillingPage() {
     },
     onSuccess: () => {
       refetchInvoices();
+      refetchPayments();
       push("Cash payment recorded & invoice marked paid.");
       setCashOpen(false);
+    },
+    onError: (err: Error) => push(err.message, "error"),
+  });
+
+  // Verify Claimed Payment
+  const verifyClaimMutation = useMutation({
+    mutationFn: (paymentId: string) =>
+      api(`/payments/${paymentId}/verify`, { method: "POST" }),
+    onSuccess: () => {
+      refetchPayments();
+      refetchInvoices();
+      push("Payment claim verified and settled!");
+    },
+    onError: (err: Error) => push(err.message, "error"),
+  });
+
+  // Reject Claimed Payment
+  const rejectClaimMutation = useMutation({
+    mutationFn: (paymentId: string) =>
+      api(`/payments/${paymentId}/reject`, { method: "POST" }),
+    onSuccess: () => {
+      refetchPayments();
+      push("Payment claim rejected.");
     },
     onError: (err: Error) => push(err.message, "error"),
   });
@@ -147,13 +178,15 @@ export default function BillingPage() {
     invoices?.filter((inv) => inv.status === "paid").reduce((acc, inv) => acc + inv.amount_paise, 0) || 0;
   const totalOutstanding = totalInvoiced - totalCollected;
 
+  const pendingClaims = allPayments?.filter((p) => p.status === "claimed") ?? [];
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-ink">Billing &amp; Collections</h1>
-          <p className="text-sm text-ink-2">Generate invoices, track outstanding dues, and record splits.</p>
+          <p className="text-xs text-ink-2">Generate invoices, track dues, verify payment claims, and manage online gateway settlements.</p>
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setElecOpen(true)}>
@@ -166,127 +199,311 @@ export default function BillingPage() {
       </div>
 
       {/* Financial Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <Card className="p-4 bg-accent-soft/10 border border-accent/20">
-          <span className="caps-label text-accent-deep">Total Invoiced</span>
+          <span className="caps-label text-accent-deep text-[10px]">Total Invoiced</span>
           <div className="text-2xl font-extrabold text-ink mt-1 font-mono">{formatMoney(totalInvoiced)}</div>
         </Card>
         <Card className="p-4 bg-good-bg/10 border border-good-text/20">
-          <span className="caps-label text-good-text">Collections (Paid)</span>
+          <span className="caps-label text-good-text text-[10px]">Collections (Paid)</span>
           <div className="text-2xl font-extrabold text-ink mt-1 font-mono">{formatMoney(totalCollected)}</div>
         </Card>
         <Card className="p-4 bg-warn-bg/10 border border-warn-text/20">
-          <span className="caps-label text-warn-text">Dues (Outstanding)</span>
+          <span className="caps-label text-warn-text text-[10px]">Dues (Outstanding)</span>
           <div className="text-2xl font-extrabold text-ink mt-1 font-mono">{formatMoney(totalOutstanding)}</div>
         </Card>
+        <Card className="p-4 bg-purple-500/10 border border-purple-500/20 cursor-pointer" onClick={() => setActiveTab("approvals")}>
+          <span className="caps-label text-purple-700 text-[10px]">Pending Approvals</span>
+          <div className="text-2xl font-extrabold text-purple-900 mt-1 font-mono flex items-center justify-between">
+            <span>{pendingClaims.length}</span>
+            {pendingClaims.length > 0 && (
+              <span className="text-xs font-sans bg-purple-600 text-white px-2 py-0.5 rounded-full animate-pulse">
+                Action Required
+              </span>
+            )}
+          </div>
+        </Card>
       </div>
 
-      {/* Filter and Control Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-4 rounded-xl border border-line">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-40">
-            <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-              <option value="">All Statuses</option>
-              <option value="sent">Sent / Unpaid</option>
-              <option value="paid">Paid</option>
-            </Select>
+      {/* Navigation Tabs */}
+      <div className="flex border-b border-line gap-4 text-xs font-bold">
+        <button
+          onClick={() => setActiveTab("invoices")}
+          className={`pb-2.5 transition-all border-b-2 ${
+            activeTab === "invoices"
+              ? "border-accent text-accent"
+              : "border-transparent text-ink-3 hover:text-ink"
+          }`}
+        >
+          📄 Invoices ({invoices?.length ?? 0})
+        </button>
+        <button
+          onClick={() => setActiveTab("approvals")}
+          className={`pb-2.5 transition-all border-b-2 flex items-center gap-1.5 ${
+            activeTab === "approvals"
+              ? "border-accent text-accent"
+              : "border-transparent text-ink-3 hover:text-ink"
+          }`}
+        >
+          <span>⏳ Payment Claims</span>
+          {pendingClaims.length > 0 && (
+            <span className="bg-purple-600 text-white text-[10px] px-1.5 py-0.2 rounded-full">
+              {pendingClaims.length}
+            </span>
+          )}
+        </button>
+        <button
+          onClick={() => setActiveTab("ledger")}
+          className={`pb-2.5 transition-all border-b-2 ${
+            activeTab === "ledger"
+              ? "border-accent text-accent"
+              : "border-transparent text-ink-3 hover:text-ink"
+          }`}
+        >
+          💳 Transaction Ledger ({allPayments?.length ?? 0})
+        </button>
+      </div>
+
+      {/* TAB 1: INVOICES LIST */}
+      {activeTab === "invoices" && (
+        <div className="space-y-4">
+          {/* Filter Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3.5 rounded-xl border border-line">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="w-40">
+                <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+                  <option value="">All Statuses</option>
+                  <option value="sent">Sent / Unpaid</option>
+                  <option value="paid">Paid</option>
+                </Select>
+              </div>
+              <div className="w-40">
+                <TextInput
+                  type="month"
+                  placeholder="Filter Month (YYYY-MM)"
+                  value={filterMonth}
+                  onChange={(e) => setFilterMonth(e.target.value)}
+                  className="py-1.5 text-xs"
+                />
+              </div>
+              {(filterStatus || filterMonth) && (
+                <button
+                  onClick={() => {
+                    setFilterStatus("");
+                    setFilterMonth("");
+                  }}
+                  className="text-xs text-crit-text hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
           </div>
-          <div className="w-40">
-            <TextInput
-              type="month"
-              placeholder="Filter Month (YYYY-MM)"
-              value={filterMonth}
-              onChange={(e) => setFilterMonth(e.target.value)}
-              className="py-1.5 text-xs"
-            />
-          </div>
-          {(filterStatus || filterMonth) && (
-            <button
-              onClick={() => {
-                setFilterStatus("");
-                setFilterMonth("");
-              }}
-              className="text-xs text-crit-text hover:underline"
-            >
-              Clear filters
-            </button>
+
+          {loadingInvoices ? (
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : !invoices || invoices.length === 0 ? (
+            <Card className="p-8 text-center text-ink-3 text-xs">No invoices matching the current filters.</Card>
+          ) : (
+            <Card className="overflow-hidden border border-line">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-bg text-ink-2 border-b border-line uppercase tracking-wider text-[10px] font-bold">
+                    <th className="p-3">Invoice #</th>
+                    <th className="p-3">Resident</th>
+                    <th className="p-3">Property / Room</th>
+                    <th className="p-3">Period</th>
+                    <th className="p-3">Amount</th>
+                    <th className="p-3">Due Date</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {invoices.map((inv) => (
+                    <tr key={inv.id} className="hover:bg-bg/20">
+                      <td className="p-3 font-semibold font-mono text-ink">{inv.number}</td>
+                      <td className="p-3 font-bold text-ink">{inv.tenant_name}</td>
+                      <td className="p-3 text-ink-2">
+                        {inv.property_name} (Rm {inv.room_number})
+                      </td>
+                      <td className="p-3 text-ink-2 font-mono">{inv.period_month}</td>
+                      <td className="p-3 font-bold font-mono text-ink">{formatMoney(inv.amount_paise)}</td>
+                      <td className="p-3 text-ink-2">{new Date(inv.due_date).toLocaleDateString()}</td>
+                      <td className="p-3">
+                        <span
+                          className={`inline-block px-1.5 py-0.5 rounded font-bold text-[10px] ${
+                            inv.status === "paid" ? "bg-good-bg/15 text-good-text" : "bg-warn-bg/15 text-warn-text"
+                          }`}
+                        >
+                          {inv.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right space-x-2">
+                        <Button
+                          variant="secondary"
+                          className="px-2 py-1 text-[10px]"
+                          onClick={() => {
+                            setSelectedInvoice(inv);
+                            setDetailOpen(true);
+                          }}
+                        >
+                          Details
+                        </Button>
+                        {inv.status === "sent" && (
+                          <Button
+                            variant="secondary"
+                            className="px-2 py-1 text-[10px] border-good-text/25 text-good-text hover:bg-good-bg/10"
+                            onClick={() => {
+                              setSelectedInvoice(inv);
+                              setCashOpen(true);
+                            }}
+                          >
+                            Collect Cash
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
           )}
         </div>
-      </div>
+      )}
 
-      {/* Invoices List */}
-      {isLoading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
+      {/* TAB 2: PENDING APPROVALS */}
+      {activeTab === "approvals" && (
+        <div className="space-y-4">
+          <div className="bg-bg/60 p-3 rounded-xl border border-line text-xs text-ink-2">
+            Review offline bank transfers &amp; manual UPI claims submitted by residents from their portal.
+          </div>
+
+          {loadingPayments ? (
+            <Skeleton className="h-24 w-full" />
+          ) : pendingClaims.length === 0 ? (
+            <EmptyState
+              icon="✓"
+              title="No pending payment claims"
+              hint="All resident claims have been verified or settled via the online payment gateway."
+            />
+          ) : (
+            <Card className="overflow-hidden border border-line">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-bg text-ink-2 border-b border-line uppercase tracking-wider text-[10px] font-bold">
+                    <th className="p-3">Resident</th>
+                    <th className="p-3">Property / Room</th>
+                    <th className="p-3">Invoice #</th>
+                    <th className="p-3">Claimed UTR / Ref</th>
+                    <th className="p-3">Claim Date</th>
+                    <th className="p-3">Amount</th>
+                    <th className="p-3 text-right">Verification Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {pendingClaims.map((p) => (
+                    <tr key={p.id} className="hover:bg-bg/20">
+                      <td className="p-3 font-bold text-ink">{p.tenant_name}</td>
+                      <td className="p-3 text-ink-2">{p.property_name} (Rm {p.room_number})</td>
+                      <td className="p-3 font-mono text-ink">{p.invoice_number ?? "Invoice"}</td>
+                      <td className="p-3 font-mono font-bold text-accent">
+                        {p.utr ? p.utr : <span className="text-ink-3 italic">No UTR provided</span>}
+                      </td>
+                      <td className="p-3 text-ink-2">{p.paid_on ? new Date(p.paid_on).toLocaleDateString("en-IN") : "—"}</td>
+                      <td className="p-3 font-extrabold font-mono text-ink">{formatMoney(p.amount_paise)}</td>
+                      <td className="p-3 text-right space-x-2">
+                        <Button
+                          variant="secondary"
+                          className="px-2.5 py-1 text-[11px] border-good-text/30 text-good-text hover:bg-good-bg/10 font-bold"
+                          loading={verifyClaimMutation.isPending}
+                          onClick={() => verifyClaimMutation.mutate(p.id)}
+                        >
+                          ✓ Verify &amp; Settle
+                        </Button>
+                        <Button
+                          variant="danger"
+                          className="px-2 py-1 text-[11px]"
+                          loading={rejectClaimMutation.isPending}
+                          onClick={() => {
+                            if (confirm(`Reject payment claim of ${formatMoney(p.amount_paise)} from ${p.tenant_name}?`)) {
+                              rejectClaimMutation.mutate(p.id);
+                            }
+                          }}
+                        >
+                          ✕ Reject
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )}
         </div>
-      ) : !invoices || invoices.length === 0 ? (
-        <Card className="p-8 text-center text-ink-3">No invoices matching the current filters.</Card>
-      ) : (
-        <Card className="overflow-hidden border border-line">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-bg text-ink-2 border-b border-line uppercase tracking-wider text-[10px] font-bold">
-                <th className="p-3">Invoice #</th>
-                <th className="p-3">Resident</th>
-                <th className="p-3">Property / Room</th>
-                <th className="p-3">Period</th>
-                <th className="p-3">Amount</th>
-                <th className="p-3">Due Date</th>
-                <th className="p-3">Status</th>
-                <th className="p-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {invoices.map((inv) => (
-                <tr key={inv.id} className="hover:bg-bg/20">
-                  <td className="p-3 font-semibold font-mono text-ink">{inv.number}</td>
-                  <td className="p-3 font-bold text-ink">{inv.tenant_name}</td>
-                  <td className="p-3 text-ink-2">
-                    {inv.property_name} (Rm {inv.room_number})
-                  </td>
-                  <td className="p-3 text-ink-2 font-mono">{inv.period_month}</td>
-                  <td className="p-3 font-bold font-mono text-ink">{formatMoney(inv.amount_paise)}</td>
-                  <td className="p-3 text-ink-2">{new Date(inv.due_date).toLocaleDateString()}</td>
-                  <td className="p-3">
-                    <span
-                      className={`inline-block px-1.5 py-0.5 rounded font-bold text-[10px] ${
-                        inv.status === "paid" ? "bg-good-bg/15 text-good-text" : "bg-warn-bg/15 text-warn-text"
-                      }`}
-                    >
-                      {inv.status}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right space-x-2">
-                    <Button
-                      variant="secondary"
-                      className="px-2 py-1 text-[10px]"
-                      onClick={() => {
-                        setSelectedInvoice(inv);
-                        setDetailOpen(true);
-                      }}
-                    >
-                      Details
-                    </Button>
-                    {inv.status === "sent" && (
-                      <Button
-                        variant="secondary"
-                        className="px-2 py-1 text-[10px] border-good-text/25 text-good-text hover:bg-good-bg/10"
-                        onClick={() => {
-                          setSelectedInvoice(inv);
-                          setCashOpen(true);
-                        }}
-                      >
-                        Collect Cash
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+      )}
+
+      {/* TAB 3: TRANSACTION LEDGER */}
+      {activeTab === "ledger" && (
+        <div className="space-y-4">
+          <div className="bg-bg/60 p-3 rounded-xl border border-line text-xs text-ink-2">
+            Complete transaction ledger across all payment channels: Online Gateway (UPI, Cards, NetBanking), Cash, and Direct Bank Transfers.
+          </div>
+
+          {loadingPayments ? (
+            <Skeleton className="h-24 w-full" />
+          ) : !allPayments || allPayments.length === 0 ? (
+            <EmptyState
+              icon="💳"
+              title="No payment records found"
+              hint="When payments are captured or verified, they will appear here in the real-time ledger."
+            />
+          ) : (
+            <Card className="overflow-hidden border border-line">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-bg text-ink-2 border-b border-line uppercase tracking-wider text-[10px] font-bold">
+                    <th className="p-3">Date</th>
+                    <th className="p-3">Resident</th>
+                    <th className="p-3">Invoice #</th>
+                    <th className="p-3">Channel / Mode</th>
+                    <th className="p-3">Gateway Ref / UTR</th>
+                    <th className="p-3">Amount</th>
+                    <th className="p-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {allPayments.map((p) => (
+                    <tr key={p.id} className="hover:bg-bg/20">
+                      <td className="p-3 text-ink-2 font-mono">
+                        {p.paid_on ? new Date(p.paid_on).toLocaleDateString("en-IN") : "—"}
+                      </td>
+                      <td className="p-3">
+                        <div className="font-bold text-ink">{p.tenant_name}</div>
+                        <div className="text-[10px] text-ink-3">{p.property_name} (Rm {p.room_number})</div>
+                      </td>
+                      <td className="p-3 font-mono text-ink">{p.invoice_number ?? "Invoice"}</td>
+                      <td className="p-3 font-semibold uppercase text-ink">
+                        {p.mode === "upi" ? "⚡ UPI / QR" : p.mode === "bank" ? "🏛 Bank/Card" : "💵 Cash"}
+                      </td>
+                      <td className="p-3 font-mono text-xs text-ink-2 max-w-[200px] truncate" title={p.utr ?? ""}>
+                        {p.utr ? p.utr : "—"}
+                      </td>
+                      <td className="p-3 font-extrabold font-mono text-ink">{formatMoney(p.amount_paise)}</td>
+                      <td className="p-3 text-center">
+                        <StatusPill status={p.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )}
+        </div>
       )}
 
       {/* Sweep Modal */}

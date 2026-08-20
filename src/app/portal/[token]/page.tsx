@@ -12,6 +12,8 @@ import { EmptyState, Skeleton } from "@/components/ui/Misc";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useToast } from "@/components/ui/Toast";
 import { formatMoney } from "@/lib/format";
+import { PaymentGatewayModal } from "@/components/portal/PaymentGatewayModal";
+import { ReceiptModal } from "@/components/portal/ReceiptModal";
 
 interface TenantProfile {
   tenant_id: string;
@@ -36,14 +38,28 @@ interface InvoiceItem {
   line_items: Array<{ label: string; amount_paise: number; note?: string }>;
 }
 
+interface PaymentItem {
+  id: string;
+  invoice_id: string;
+  amount_paise: number;
+  mode: string;
+  status: string;
+  utr: string | null;
+  paid_on: string;
+}
+
 export default function TenantDashboardPage() {
   const params = useParams();
   const qc = useQueryClient();
   const { push } = useToast();
   const token = params.token as string;
 
-  const [payOpen, setPayOpen] = useState(false);
+  // Modals state
+  const [gatewayOpen, setGatewayOpen] = useState(false);
+  const [claimOpen, setClaimOpen] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceItem | null>(null);
+  const [activeReceiptPaymentId, setActiveReceiptPaymentId] = useState<string | null>(null);
   const [utr, setUtr] = useState("");
 
   // Queries
@@ -57,8 +73,13 @@ export default function TenantDashboardPage() {
     queryFn: () => api<InvoiceItem[]>(`/portal/${token}/invoices`),
   });
 
-  // Submit payment claim mutation
-  const payMutation = useMutation({
+  const { data: payments } = useQuery<PaymentItem[]>({
+    queryKey: ["portal-payments", token],
+    queryFn: () => api<PaymentItem[]>(`/portal/${token}/payments`),
+  });
+
+  // Submit offline payment claim mutation
+  const claimMutation = useMutation({
     mutationFn: () =>
       api(`/portal/${token}/pay`, {
         method: "POST",
@@ -69,78 +90,132 @@ export default function TenantDashboardPage() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["portal-invoices", token] });
+      qc.invalidateQueries({ queryKey: ["portal-payments", token] });
       push("Payment claim submitted successfully! Awaiting manager verification.");
-      setPayOpen(false);
+      setClaimOpen(false);
       setUtr("");
       setSelectedInvoice(null);
     },
     onError: (err: Error) => push(err.message, "error"),
   });
 
-  // Find due invoices
+  // Due & Paid invoices
   const dueInvoices = invoices?.filter((inv) => inv.status !== "paid") ?? [];
+  const paidInvoices = invoices?.filter((inv) => inv.status === "paid") ?? [];
+
+  const handleOpenReceiptForInvoice = (invoiceId: string) => {
+    // Find verified payment for this invoice
+    const p = payments?.find((x) => x.invoice_id === invoiceId && x.status === "verified");
+    if (p) {
+      setActiveReceiptPaymentId(p.id);
+      setReceiptOpen(true);
+    } else if (payments && payments.length > 0) {
+      // Fallback to latest verified payment
+      const latest = payments.find((x) => x.status === "verified") ?? payments[0];
+      setActiveReceiptPaymentId(latest.id);
+      setReceiptOpen(true);
+    } else {
+      push("No verified payment receipt found for this invoice yet.", "info");
+    }
+  };
 
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="bg-accent text-white p-6 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-accent to-accent-deep text-white p-6 rounded-xl shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold">Welcome back, {profile?.full_name}!</h1>
-          <p className="text-sm opacity-90 mt-1">
-            Stay updated with your room status and payments for Room {profile?.room_number ?? "—"}.
+          <span className="text-[11px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">
+            Resident Portal
+          </span>
+          <h1 className="text-xl font-extrabold mt-1">Welcome back, {profile?.full_name}!</h1>
+          <p className="text-xs opacity-90 mt-1">
+            {profile?.property_name ?? "PG Residency"} • Room {profile?.room_number ?? "—"} (Bed {profile?.bed_label ?? "—"})
           </p>
         </div>
-        <div className="bg-white/10 px-4 py-3 rounded-lg text-sm">
-          <div>Bed assigned: <strong className="font-mono">{profile?.bed_label ?? "—"}</strong></div>
-          <div className="mt-1">Monthly Rent: <strong>{profile ? formatMoney(profile.agreed_rent_paise) : "—"}</strong></div>
+        <div className="bg-white/10 backdrop-blur-sm px-4 py-3 rounded-lg text-xs border border-white/15">
+          <div className="text-white/80">Monthly Agreed Rent</div>
+          <div className="text-lg font-extrabold font-mono mt-0.5">
+            {profile ? formatMoney(profile.agreed_rent_paise) : "—"}
+          </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Outstanding Dues Column */}
+        {/* Main Column */}
         <div className="md:col-span-2 space-y-6">
-          <Card className="p-5 space-y-4">
-            <h2 className="text-base font-bold text-ink border-b border-line pb-2">Rent &amp; Utility Bills</h2>
+          {/* Outstanding Invoices Card */}
+          <Card className="p-5 space-y-4 border border-line">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <div>
+                <h2 className="text-base font-bold text-ink">Rent &amp; Utility Dues</h2>
+                <p className="text-xs text-ink-3">Pay securely online with instant settlement or submit a manual claim.</p>
+              </div>
+              <span className="text-xs font-mono font-bold bg-accent-soft text-accent-deep px-2.5 py-1 rounded-full">
+                {dueInvoices.length} Pending
+              </span>
+            </div>
+
             {loadingInvoices ? (
-              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-24 w-full" />
             ) : dueInvoices.length === 0 ? (
-              <EmptyState title="All settled!" icon="✨" hint="You have no outstanding invoices. Keep it up!" />
+              <EmptyState title="All settled up!" icon="✨" hint="You have no outstanding invoices. Thank you for paying on time!" />
             ) : (
               <div className="divide-y divide-line">
                 {dueInvoices.map((inv) => (
-                  <div key={inv.id} className="py-4">
+                  <div key={inv.id} className="py-4 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-bold text-ink">{inv.number}</span>
-                          <span className="text-xs text-ink-3">({inv.period_month})</span>
+                          <span className="text-xs font-mono bg-bg px-2 py-0.5 rounded border border-line text-ink-2">
+                            {inv.period_month}
+                          </span>
                         </div>
                         <div className="text-xs text-ink-2 mt-1">Due on {new Date(inv.due_date).toLocaleDateString()}</div>
                       </div>
-                      <div className="flex items-center gap-4 justify-between sm:justify-end">
-                        <div className="text-sm font-bold font-mono text-ink">{formatMoney(inv.amount_paise)}</div>
-                        <Button
-                          className="text-xs px-3 py-1.5"
-                          onClick={() => {
-                            setSelectedInvoice(inv);
-                            setPayOpen(true);
-                          }}
-                        >
-                          Claim Paid
-                        </Button>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-between sm:justify-end">
+                        <div className="text-base font-extrabold font-mono text-ink text-left sm:text-right">
+                          {formatMoney(inv.amount_paise)}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="primary"
+                            className="text-xs px-3 py-1.5 shadow-sm bg-accent hover:bg-accent-deep"
+                            onClick={() => {
+                              setSelectedInvoice(inv);
+                              setGatewayOpen(true);
+                            }}
+                          >
+                            ⚡ Pay via Razorpay
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="text-xs px-2.5 py-1.5"
+                            onClick={() => {
+                              setSelectedInvoice(inv);
+                              setClaimOpen(true);
+                            }}
+                          >
+                            Claim Transfer
+                          </Button>
+                        </div>
                       </div>
                     </div>
 
+                    {/* Bill breakdown */}
                     {inv.line_items?.length > 0 && (
-                      <div className="mt-3 space-y-1 rounded-lg bg-bg/60 p-3">
-                        <div className="caps-label mb-1">Bill breakdown</div>
+                      <div className="space-y-1.5 rounded-xl bg-bg/60 p-3 border border-line">
+                        <div className="caps-label mb-1 text-[10px] text-ink-3">Line item details</div>
                         {inv.line_items.map((li, i) => (
                           <div key={i} className="flex items-start justify-between gap-3 text-xs">
                             <div>
-                              <span className="text-ink-2">{li.label}</span>
+                              <span className="text-ink font-medium">{li.label}</span>
                               {li.note && <span className="block text-[10px] text-ink-3">{li.note}</span>}
                             </div>
-                            <span className="shrink-0 font-mono text-ink-2">{formatMoney(li.amount_paise)}</span>
+                            <span className="shrink-0 font-mono text-ink-2 font-semibold">
+                              {formatMoney(li.amount_paise)}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -150,71 +225,150 @@ export default function TenantDashboardPage() {
               </div>
             )}
           </Card>
+
+          {/* Settled Invoices with Receipts */}
+          {paidInvoices.length > 0 && (
+            <Card className="p-5 space-y-4 border border-line">
+              <h2 className="text-base font-bold text-ink border-b border-line pb-2">Settled Invoices &amp; Receipts</h2>
+              <div className="divide-y divide-line">
+                {paidInvoices.map((inv) => (
+                  <div key={inv.id} className="py-3 flex items-center justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-ink">{inv.number}</span>
+                        <span className="text-[10px] font-mono text-ink-3">({inv.period_month})</span>
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-good-bg/15 text-good-text">
+                          ✓ Paid
+                        </span>
+                      </div>
+                      <div className="text-xs font-mono font-bold text-ink mt-0.5">
+                        {formatMoney(inv.amount_paise)}
+                      </div>
+                    </div>
+
+                    <Button
+                      variant="secondary"
+                      className="text-xs py-1 px-3"
+                      onClick={() => handleOpenReceiptForInvoice(inv.id)}
+                    >
+                      🧾 View Receipt
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
 
-        {/* Info Column */}
+        {/* Info Sidebar Column */}
         <div className="space-y-6">
-          <Card className="p-5 space-y-4">
-            <h2 className="text-base font-bold text-ink border-b border-line pb-2">Tenancy Details</h2>
-            <div className="space-y-3 text-sm">
+          <Card className="p-5 space-y-4 border border-line">
+            <h2 className="text-base font-bold text-ink border-b border-line pb-2">Tenancy Overview</h2>
+            <div className="space-y-3.5 text-xs">
               <div>
-                <span className="caps-label">Joined On</span>
+                <span className="caps-label text-[10px] text-ink-3">Resident Name</span>
+                <p className="font-bold text-ink mt-0.5">{profile?.full_name}</p>
+                <p className="text-ink-3 text-[10px]">{profile?.phone}</p>
+              </div>
+              <div>
+                <span className="caps-label text-[10px] text-ink-3">Joined Date</span>
                 <p className="font-semibold text-ink mt-0.5">
                   {profile?.join_date ? new Date(profile.join_date).toLocaleDateString("en-IN") : "—"}
                 </p>
               </div>
               <div>
-                <span className="caps-label">Security Deposit</span>
-                <p className="font-semibold text-ink mt-0.5">
+                <span className="caps-label text-[10px] text-ink-3">Security Deposit</span>
+                <p className="font-extrabold font-mono text-ink mt-0.5">
                   {profile ? formatMoney(profile.deposit_paise) : "—"}
                 </p>
               </div>
               <div>
-                <span className="caps-label">Status</span>
+                <span className="caps-label text-[10px] text-ink-3">Account Status</span>
                 <div className="mt-1">
                   <StatusPill status={profile?.status ?? "active"} />
                 </div>
               </div>
             </div>
           </Card>
+
+          <Card className="p-4 bg-accent-soft/20 border border-accent/20 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-accent-deep">
+              <span>🛡️</span> Instant Auto-Settlement
+            </div>
+            <p className="text-[11px] text-ink-2 leading-relaxed">
+              When you pay via our Online Gateway (UPI / Card / NetBanking), your invoice is marked as paid instantly and an official GST tax receipt is generated automatically.
+            </p>
+          </Card>
         </div>
       </div>
 
-      {/* Claim Payment Modal */}
-      <Modal open={payOpen} onClose={() => setPayOpen(false)} title={`Claim Payment for ${selectedInvoice?.number}`}>
+      {/* 1. Payment Gateway Modal */}
+      <PaymentGatewayModal
+        open={gatewayOpen}
+        onClose={() => setGatewayOpen(false)}
+        token={token}
+        invoice={selectedInvoice}
+        orgName={profile?.property_name ?? "PG Residency"}
+        onSuccess={(paymentId) => {
+          setActiveReceiptPaymentId(paymentId);
+          setReceiptOpen(true);
+        }}
+      />
+
+      {/* 2. Official Receipt Modal */}
+      <ReceiptModal
+        open={receiptOpen}
+        onClose={() => {
+          setReceiptOpen(false);
+          setActiveReceiptPaymentId(null);
+        }}
+        token={token}
+        paymentId={activeReceiptPaymentId}
+      />
+
+      {/* 3. Offline / Manual Claim Modal */}
+      <Modal
+        open={claimOpen}
+        onClose={() => setClaimOpen(false)}
+        title={`Claim Direct Transfer for ${selectedInvoice?.number}`}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            payMutation.mutate();
+            claimMutation.mutate();
           }}
-          className="space-y-4"
+          className="space-y-4 text-xs"
         >
-          <p className="text-sm text-ink-2">
-            Submit a payment claim for <strong>{selectedInvoice ? formatMoney(selectedInvoice.amount_paise) : ""}</strong>. Please enter the Transaction ID / UTR number below to help the manager verify the transfer.
-          </p>
+          <div className="p-3 bg-bg rounded-lg border border-line space-y-1">
+            <div className="text-ink font-semibold">Direct Bank / UPI Transfer Claim</div>
+            <p className="text-ink-3 text-[11px]">
+              If you have already paid <strong>{selectedInvoice ? formatMoney(selectedInvoice.amount_paise) : ""}</strong> directly to the PG owner&apos;s bank account or QR code, enter the reference UTR number below.
+            </p>
+          </div>
 
-          <Field label="Transaction ID / UTR (Optional)">
+          <Field label="Transaction ID / UTR / Reference Number" hint="Found on your GPay/PhonePe/Bank debit SMS">
             <TextInput
               value={utr}
               onChange={(e) => setUtr(e.target.value)}
-              placeholder="e.g. UPI Ref 3498..."
+              placeholder="e.g. 423987102938"
+              required
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
             <Button
               type="button"
               variant="secondary"
               onClick={() => {
-                setPayOpen(false);
+                setClaimOpen(false);
                 setUtr("");
                 setSelectedInvoice(null);
               }}
             >
               Cancel
             </Button>
-            <Button type="submit" loading={payMutation.isPending}>
-              Submit Claim
+            <Button type="submit" loading={claimMutation.isPending}>
+              Submit Claim for Verification
             </Button>
           </div>
         </form>

@@ -69,4 +69,11 @@ export const config = {
   get supabaseStorageBucket() {
     return optional("SUPABASE_STORAGE_BUCKET", "uploads");
   },
+
+  // Razorpay Gateway
+  razorpayKeyId: optional("RAZORPAY_KEY_ID", "rzp_test_TS6nO2ppvllCsD"),
+  razorpayKeySecret: optional("RAZORPAY_KEY_SECRET", "i1aORJOHigV778vPgLilesde"),
+  razorpayWebhookSecret: optional("RAZORPAY_WEBHOOK_SECRET", "mock_webhook_secret_for_dev"),
 };
+
+

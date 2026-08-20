@@ -167,3 +167,43 @@ export interface TenantDirectoryItem {
   magic_token: string | null;
 }
 
+export interface PaymentTransactionItem {
+  id: string;
+  invoice_id: string;
+  invoice_number?: string;
+  tenant_name?: string;
+  room_number?: string;
+  property_name?: string;
+  amount_paise: number;
+  paid_on: string;
+  mode: "upi" | "cash" | "bank" | "gateway";
+  utr: string | null;
+  status: "claimed" | "verified" | "rejected";
+  reject_reason?: string | null;
+  verified_at?: string | null;
+}
+
+export interface PaymentReceiptData {
+  receipt_number: string;
+  payment_id: string;
+  invoice_id: string;
+  invoice_number: string;
+  period_month: string;
+  paid_on: string;
+  mode: string;
+  utr: string | null;
+  status: string;
+  amount_paise: number;
+  org_name: string;
+  org_logo?: string | null;
+  org_gstin?: string | null;
+  org_address?: string | null;
+  tenant_name: string;
+  tenant_phone: string;
+  property_name: string;
+  room_number: string;
+  bed_label: string;
+  line_items: Array<{ label: string; amount_paise: number; note?: string }>;
+}
+
+

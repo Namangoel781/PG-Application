@@ -12,17 +12,31 @@ export const runtime = "nodejs";
 export const GET = handle(async ({ params }) => {
   const { tenancy: tc } = await resolvePortal(params.token);
   const rows = await adminDb
-    .select({ p: payment })
+    .select({
+      p: payment,
+      invoiceNumber: invoice.number,
+      periodMonth: invoice.periodMonth,
+    })
     .from(payment)
     .innerJoin(invoice, eq(payment.invoiceId, invoice.id))
     .where(eq(invoice.tenancyId, tc.id))
     .orderBy(desc(payment.createdAt));
+
   return json(
-    rows.map(({ p }) => ({
+    rows.map(({ p, invoiceNumber, periodMonth }) => ({
       id: p.id,
+      invoice_id: p.invoiceId,
+      invoice_number: invoiceNumber,
+      period_month: periodMonth,
       amount_paise: p.amountPaise,
+      paid_on: p.paidOn,
       mode: p.mode,
+      utr: p.utr,
       status: p.status,
+      reject_reason: p.rejectReason,
+      verified_at: p.verifiedAt,
+      created_at: p.createdAt,
     })),
   );
 });
+

@@ -1,34 +1,44 @@
-/* Design tokens — UI spec §2. Light theme only in v1. */
+/* Design tokens — Premium Modern Co-Living Theme */
 :root {
-  --accent: #2a5fc4;
-  --accent-soft: #e7edfa;
-  --accent-deep: #1d4696;
+  --accent: #4f46e5;
+  --accent-soft: #eef2ff;
+  --accent-deep: #3730a3;
+  --accent-glow: rgba(79, 70, 229, 0.15);
 
-  --bg: #f5f6f8;
+  --bg: #f8fafc;
   --surface: #ffffff;
+  --surface-hover: #f1f5f9;
 
-  --ink: #171a21;
-  --ink-2: #5b6372;
-  --ink-3: #8a91a0;
+  --ink: #0f172a;
+  --ink-2: #475569;
+  --ink-3: #94a3b8;
 
-  --line: #e4e7ee;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+
+  --wa-green: #25d366;
+  --wa-green-soft: #e6f9ed;
+  --wa-green-deep: #075e54;
 }
 
-/* Accent presets for white-label demos (applied by setting data-accent on <html>). */
+/* Preset accent swaps */
 [data-accent="teal"] {
-  --accent: #0f766e;
-  --accent-soft: #d7f0ec;
-  --accent-deep: #0b544e;
-}
-[data-accent="crimson"] {
-  --accent: #b03a48;
-  --accent-soft: #f7e0e3;
-  --accent-deep: #872b36;
+  --accent: #0d9488;
+  --accent-soft: #f0fdfa;
+  --accent-deep: #115e59;
+  --accent-glow: rgba(13, 148, 136, 0.15);
 }
 [data-accent="violet"] {
-  --accent: #5b4bc4;
-  --accent-soft: #e7e3fa;
-  --accent-deep: #453a97;
+  --accent: #7c3aed;
+  --accent-soft: #f5f3ff;
+  --accent-deep: #5b21b6;
+  --accent-glow: rgba(124, 58, 237, 0.15);
+}
+[data-accent="crimson"] {
+  --accent: #e11d48;
+  --accent-soft: #fff1f2;
+  --accent-deep: #9f1239;
+  --accent-glow: rgba(225, 29, 72, 0.15);
 }
 
 .tabular {

@@ -37,6 +37,8 @@ const PropertyCreate = z.object({
   name: z.string().min(1).max(200),
   address: z.string().max(500).nullish(),
   property_type: z.enum(["boys", "girls", "co-living"]).default("co-living"),
+  has_meals: z.boolean().default(true),
+  has_visitors: z.boolean().default(true),
 });
 
 export const POST = orgRoute("properties:create", async ({ req, principal, tx }) => {
@@ -48,10 +50,14 @@ export const POST = orgRoute("properties:create", async ({ req, principal, tx })
       name: body.name,
       address: body.address ?? null,
       propertyType: body.property_type,
+      hasMeals: body.has_meals,
+      hasVisitors: body.has_visitors,
     })
     .returning();
   await recordAudit(tx, principal, "property.create", "property", created.id, null, {
     name: body.name,
+    has_meals: body.has_meals,
+    has_visitors: body.has_visitors,
   });
   return json(toPropertyRead(created), 201);
 });

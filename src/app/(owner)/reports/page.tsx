@@ -9,6 +9,7 @@ import { Field, Select } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Misc";
 import { useAuth } from "@/lib/auth";
 import { formatMoney } from "@/lib/format";
+import { BarChart3, TrendingUp, CheckCircle2, AlertCircle, Receipt } from "lucide-react";
 
 interface CollectionReport {
   property_id: string | null;
@@ -41,10 +42,10 @@ export default function ReportsPage() {
   const pct = report?.collection_pct ?? 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">Reports</h1>
+          <h1 className="text-xl font-bold text-ink tracking-tight">Portfolio Financial Reports</h1>
           <p className="text-sm text-ink-2">Collection efficiency across your {isManager ? "property" : "portfolio"}.</p>
         </div>
         {!isManager && (
@@ -74,15 +75,22 @@ export default function ReportsPage() {
         </div>
       ) : (
         <>
-          <Card className="p-6">
-            <span className="caps-label text-accent-deep">Collection Rate</span>
-            <div className="mt-1 flex items-end gap-3">
+          <Card className="p-6 border border-line">
+            <div className="flex items-center justify-between">
+              <span className="caps-label text-accent-deep flex items-center gap-1.5">
+                <TrendingUp className="w-4 h-4 text-accent" /> Collection Efficiency Rate
+              </span>
+              <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                {pct >= 85 ? "Optimal Cashflow" : "Follow-ups Needed"}
+              </span>
+            </div>
+            <div className="mt-2 flex items-end gap-3">
               <div className="font-mono text-4xl font-extrabold text-ink">{pct}%</div>
               <div className="pb-1 text-sm text-ink-2">
                 {formatMoney(report.collected_paise)} of {formatMoney(report.billed_paise)} collected
               </div>
             </div>
-            <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-neutral-bg">
+            <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-slate-100 border border-line">
               <div
                 className="h-full rounded-full bg-accent transition-all"
                 style={{ width: `${Math.min(pct, 100)}%` }}
@@ -91,21 +99,27 @@ export default function ReportsPage() {
           </Card>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Card className="border border-accent/20 bg-accent-soft/10 p-4">
-              <span className="caps-label text-accent-deep">Billed</span>
-              <div className="mt-1 font-mono text-2xl font-extrabold text-ink">
+            <Card className="border border-line p-5">
+              <span className="caps-label text-ink-3 flex items-center gap-1.5">
+                <Receipt className="w-3.5 h-3.5 text-indigo-500" /> Billed Receivables
+              </span>
+              <div className="mt-2 font-mono text-2xl font-extrabold text-ink">
                 {formatMoney(report.billed_paise)}
               </div>
             </Card>
-            <Card className="border border-good-text/20 bg-good-bg/10 p-4">
-              <span className="caps-label text-good-text">Collected</span>
-              <div className="mt-1 font-mono text-2xl font-extrabold text-ink">
+            <Card className="border border-line p-5">
+              <span className="caps-label text-good-text flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Realized Collections
+              </span>
+              <div className="mt-2 font-mono text-2xl font-extrabold text-emerald-600">
                 {formatMoney(report.collected_paise)}
               </div>
             </Card>
-            <Card className="border border-warn-text/20 bg-warn-bg/10 p-4">
-              <span className="caps-label text-warn-text">Outstanding</span>
-              <div className="mt-1 font-mono text-2xl font-extrabold text-ink">{formatMoney(outstanding)}</div>
+            <Card className="border border-line p-5">
+              <span className="caps-label text-warn-text flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 text-amber-500" /> Outstanding Due
+              </span>
+              <div className="mt-2 font-mono text-2xl font-extrabold text-amber-600">{formatMoney(outstanding)}</div>
             </Card>
           </div>
         </>

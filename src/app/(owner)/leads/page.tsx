@@ -13,6 +13,7 @@ import { Field, Select, TextInput } from "@/components/ui/Field";
 import { EmptyState, FilterChips, Skeleton } from "@/components/ui/Misc";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useToast } from "@/components/ui/Toast";
+import { Target, Plus, Phone, UserPlus, Edit2, Trash2, Search } from "lucide-react";
 
 interface Lead {
   id: string;
@@ -156,7 +157,10 @@ export default function LeadCenterPage() {
           <p className="text-sm text-ink-2">Track inquiries, schedule visits, and onboard new residents.</p>
         </div>
         <div>
-          <Button onClick={handleOpenAdd}>+ Add Lead</Button>
+          <Button onClick={handleOpenAdd} className="gap-1.5 shadow-sm">
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Lead</span>
+          </Button>
         </div>
       </div>
 

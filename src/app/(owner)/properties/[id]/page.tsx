@@ -9,7 +9,7 @@ import { formatMoney, paiseToRupees, rupeesToPaise } from "@/lib/format";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal, SidePanel } from "@/components/ui/Modal";
-import { Checkbox, Field, TextInput } from "@/components/ui/Field";
+import { Checkbox, Field, Select, TextInput } from "@/components/ui/Field";
 import { BedTile, EmptyState, Skeleton } from "@/components/ui/Misc";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useToast } from "@/components/ui/Toast";
@@ -39,6 +39,14 @@ export default function BedGridPage({ params }: { params: Promise<{ id: string }
   const [editRoom, setEditRoom] = useState<Room | null>(null);
   const [isBulkDeleteMode, setIsBulkDeleteMode] = useState(false);
   const [selectedRoomIds, setSelectedRoomIds] = useState<Set<string>>(new Set());
+
+  // Property Settings & Feature Toggles State
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [propName, setPropName] = useState("");
+  const [propAddress, setPropAddress] = useState("");
+  const [propType, setPropType] = useState<"boys" | "girls" | "co-living">("co-living");
+  const [propHasMeals, setPropHasMeals] = useState(true);
+  const [propHasVisitors, setPropHasVisitors] = useState(true);
 
   // Filter States
   const [searchQuery, setSearchQuery] = useState("");
@@ -91,6 +99,38 @@ export default function BedGridPage({ params }: { params: Promise<{ id: string }
     },
     onError: (e: Error) => push(e.message, "error"),
   });
+
+  const updatePropMut = useMutation({
+    mutationFn: () =>
+      api(`/properties/${id}`, {
+        method: "PATCH",
+        body: {
+          name: propName,
+          address: propAddress || null,
+          property_type: propType,
+          has_meals: propHasMeals,
+          has_visitors: propHasVisitors,
+        },
+      }),
+    onSuccess: () => {
+      push("Property settings and features updated");
+      setSettingsOpen(false);
+      qc.invalidateQueries({ queryKey: ["grid", id] });
+      qc.invalidateQueries({ queryKey: ["properties"] });
+    },
+    onError: (e: Error) => push(e.message, "error"),
+  });
+
+  const openSettings = () => {
+    if (data) {
+      setPropName(data.name);
+      setPropAddress(data.address || "");
+      setPropType(data.property_type);
+      setPropHasMeals(data.has_meals !== false);
+      setPropHasVisitors(data.has_visitors !== false);
+      setSettingsOpen(true);
+    }
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ["grid", id],
@@ -177,11 +217,51 @@ export default function BedGridPage({ params }: { params: Promise<{ id: string }
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-ink">{data.name}</h1>
-          <p className="text-sm text-ink-2">{data.address ?? "No address"}</p>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-bold text-ink">{data.name}</h1>
+            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded capitalize shrink-0 border ${
+              data.property_type === "boys"
+                ? "bg-blue-50 text-blue-700 border-blue-200"
+                : data.property_type === "girls"
+                ? "bg-pink-50 text-pink-700 border-pink-200"
+                : "bg-purple-50 text-purple-700 border-purple-200"
+            }`}>
+              {data.property_type === "co-living" ? "Co-living" : data.property_type}
+            </span>
+          </div>
+          <p className="text-sm text-ink-2 mt-0.5">{data.address ?? "No address"}</p>
+
+          <div className="mt-2 flex items-center gap-2">
+            {data.has_meals !== false ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2 py-0.5 rounded">
+                🍽️ Mess Service Active
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-neutral-100 text-ink-3 border border-neutral-200 px-2 py-0.5 rounded">
+                Mess Disabled
+              </span>
+            )}
+
+            {data.has_visitors !== false ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 px-2 py-0.5 rounded">
+                👥 Visitor Passes Active
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-neutral-100 text-ink-3 border border-neutral-200 px-2 py-0.5 rounded">
+                Visitor Passes Disabled
+              </span>
+            )}
+          </div>
         </div>
         {canManage && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={openSettings}
+              className="gap-1.5"
+            >
+              ⚙️ Settings &amp; Features
+            </Button>
             {data.rooms.length > 0 && (
               <Button
                 variant={isBulkDeleteMode ? "primary" : "secondary"}
@@ -653,6 +733,109 @@ export default function BedGridPage({ params }: { params: Promise<{ id: string }
           </div>
         </div>
       )}
+
+      {/* Property Settings & Feature Toggles Modal */}
+      <Modal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title="Property Settings &amp; Feature Controls"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            updatePropMut.mutate();
+          }}
+          className="space-y-4"
+        >
+          <Field label="Property Name">
+            <TextInput
+              value={propName}
+              onChange={(e) => setPropName(e.target.value)}
+              placeholder="Sunrise PG — Sector 62"
+              required
+            />
+          </Field>
+          <Field label="Address">
+            <TextInput
+              value={propAddress}
+              onChange={(e) => setPropAddress(e.target.value)}
+              placeholder="A-12, Sector 62, Noida"
+            />
+          </Field>
+          <Field label="Property Type">
+            <Select
+              value={propType}
+              onChange={(e) => setPropType(e.target.value as any)}
+            >
+              <option value="co-living">Co-living</option>
+              <option value="boys">Boys</option>
+              <option value="girls">Girls</option>
+            </Select>
+          </Field>
+
+          <div className="pt-3 border-t border-line space-y-3">
+            <div>
+              <span className="text-xs font-bold text-ink uppercase tracking-wider block">
+                Feature &amp; Service Modules
+              </span>
+              <p className="text-[11px] text-ink-3 mt-0.5">
+                Enable or disable operational modules for this PG property. Disabled modules will be hidden from residents in their portal.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 bg-bg/60 p-3.5 rounded-xl border border-line">
+              <label className="flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={propHasMeals}
+                  onChange={(e) => setPropHasMeals(e.target.checked)}
+                  className="mt-1 rounded border-line text-accent focus:ring-accent"
+                />
+                <div>
+                  <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                    <span>🍽️</span> Meal &amp; Mess Management
+                  </span>
+                  <p className="text-[11px] text-ink-3">
+                    Daily food schedule, live kitchen plate counts, and resident meal opt-outs.
+                  </p>
+                </div>
+              </label>
+
+              <div className="border-t border-line/60 pt-2" />
+
+              <label className="flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={propHasVisitors}
+                  onChange={(e) => setPropHasVisitors(e.target.checked)}
+                  className="mt-1 rounded border-line text-accent focus:ring-accent"
+                />
+                <div>
+                  <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                    <span>👥</span> Visitor Passes &amp; Gate Desk
+                  </span>
+                  <p className="text-[11px] text-ink-3">
+                    Visitor digital passes, check-in/out gate logging, and overnight guest surcharge.
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setSettingsOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" loading={updatePropMut.isPending}>
+              Save Changes
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

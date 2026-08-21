@@ -14,7 +14,21 @@ import { EmptyState, Skeleton } from "@/components/ui/Misc";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useToast } from "@/components/ui/Toast";
 import { formatMoney } from "@/lib/format";
-
+import { PoliceVerificationDocument } from "@/components/PoliceVerificationDocument";
+import { openWhatsApp } from "@/lib/whatsapp";
+import { SendWhatsAppModal } from "@/components/whatsapp/SendWhatsAppModal";
+import { WhatsAppIcon } from "@/components/ui/Icons";
+import {
+  ShieldCheck,
+  Edit3,
+  AlertTriangle,
+  ArrowRightLeft,
+  Calculator,
+  User,
+  Phone,
+  Building,
+  Upload,
+} from "lucide-react";
 
 export default function TenantProfilePage() {
   const params = useParams();
@@ -27,8 +41,23 @@ export default function TenantProfilePage() {
   const [editOpen, setEditOpen] = useState(false);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [policeOpen, setPoliceOpen] = useState(false);
   const [cashOpen, setCashOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
+
+  // Settlement wizard states
+  const [settlementStep, setSettlementStep] = useState<1 | 2>(1);
+  const [unbilledElec, setUnbilledElec] = useState("0");
+  const [deductionCategory, setDeductionCategory] = useState("Painting & Deep Cleaning");
+  const [deductionAmount, setDeductionAmount] = useState("");
+  const [deductionReason, setDeductionReason] = useState("");
+  const [deductionList, setDeductionList] = useState<
+    Array<{ category: string; amount_paise: number; reason: string }>
+  >([]);
+  const [refundMode, setRefundMode] = useState<"upi" | "bank" | "cash">("upi");
+  const [refundUtr, setRefundUtr] = useState("");
+  const [refundAccount, setRefundAccount] = useState("");
+  const [inspectionNotes, setInspectionNotes] = useState("");
 
   // Transfer modal states
   const [transferOpen, setTransferOpen] = useState(false);
@@ -39,15 +68,24 @@ export default function TenantProfilePage() {
   // Form states for edit
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [govtId, setGovtId] = useState("");
+  const [permAddress, setPermAddress] = useState("");
+  const [workplace, setWorkplace] = useState("");
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
 
-  // Form states for notice & checkout
+  // Form states for document upload
+  const [docModalOpen, setDocModalOpen] = useState(false);
+  const [docLabel, setDocLabel] = useState("Aadhaar / ID Proof");
+  const [docFile, setDocFile] = useState<File | null>(null);
+
+  // Form states for notice
   const [noticeDate, setNoticeDate] = useState(new Date().toISOString().split("T")[0]);
-  const [deductions, setDeductions] = useState("0");
-  const [deductionReason, setDeductionReason] = useState("");
+
+  // WhatsApp composer modal state
+  const [waModalOpen, setWaModalOpen] = useState(false);
 
   // Fetch tenant profile details
   const { data: tenant, isLoading: loadingTenant } = useQuery({
@@ -57,6 +95,9 @@ export default function TenantProfilePage() {
       // Init form state
       setFullName(data.full_name);
       setPhone(data.phone);
+      setGovtId(data.govt_id ?? "");
+      setPermAddress(data.permanent_address ?? "");
+      setWorkplace(data.workplace ?? "");
       setEmergencyName(data.emergency_contact_name ?? "");
       setEmergencyPhone(data.emergency_contact_phone ?? "");
       setParentName(data.parent_contact_name ?? "");
@@ -169,22 +210,83 @@ export default function TenantProfilePage() {
     onError: (err: Error) => push(err.message, "error"),
   });
 
-  // Checkout Settlement mutation
-  const checkoutMutation = useMutation({
-    mutationFn: () => {
-      if (!dirItem?.tenancy_id) throw new Error("No active tenancy found");
-      const amtPaise = Math.round(parseFloat(deductions) * 100);
-      const params = new URLSearchParams();
-      params.append("deductions_paise", amtPaise.toString());
-      if (deductionReason) params.append("deduction_reason", deductionReason);
-
-      return api(`/tenants/bookings/${dirItem.tenancy_id}/checkout?${params.toString()}`, {
+  // Staff upload document mutation
+  const uploadStaffDocMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append("file", file);
+      const token = localStorage.getItem("pg_access");
+      const res = await fetch("/api/v1/uploads", {
         method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      const { url } = await res.json();
+      const existingDocs = tenant?.documents || [];
+      const updatedDocs = [
+        ...existingDocs,
+        {
+          label: docLabel,
+          url,
+          uploaded_by: "staff",
+          uploaded_at: new Date().toISOString(),
+        },
+      ];
+      return api(`/tenants/${tenantId}`, {
+        method: "PATCH",
+        body: { documents: updatedDocs },
       });
     },
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["tenant-detail", tenantId] });
+      push("Document uploaded and attached to resident!");
+      setDocModalOpen(false);
+      setDocFile(null);
+    },
+    onError: (err: Error) => push(err.message, "error"),
+  });
+
+  // Police Verification Query
+  const { data: policeData, isLoading: loadingPolice } = useQuery({
+    queryKey: ["tenant-police-verification", tenantId],
+    queryFn: () => api<any>(`/tenants/${tenantId}/police-verification`),
+    enabled: policeOpen,
+  });
+
+  // Move-Out Settlement Query
+  const { data: settlementData, isLoading: loadingSettlement, refetch: refetchSettlement } = useQuery({
+    queryKey: ["tenant-settlement", tenantId],
+    queryFn: () => api<any>(`/tenants/${tenantId}/settlement`),
+    enabled: checkoutOpen,
+  });
+
+  // Save Settlement Draft Mutation
+  const saveSettlementDraftMut = useMutation({
+    mutationFn: (body: any) =>
+      api(`/tenants/${tenantId}/settlement`, {
+        method: "POST",
+        body,
+      }),
+    onSuccess: () => {
+      refetchSettlement();
+      push("Settlement draft saved!");
+      setSettlementStep(2);
+    },
+    onError: (err: Error) => push(err.message, "error"),
+  });
+
+  // Finalize Move-Out Settlement Mutation
+  const finalizeSettlementMut = useMutation({
+    mutationFn: (body: any) =>
+      api(`/tenants/${tenantId}/settlement`, {
+        method: "PUT",
+        body,
+      }),
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tenants"] });
-      push("Checkout settled and bed is now vacant.");
+      qc.invalidateQueries({ queryKey: ["tenant-detail", tenantId] });
+      push("Move-out settlement finalized! Bed released to vacant.");
       setCheckoutOpen(false);
       router.push("/tenants");
     },
@@ -253,66 +355,102 @@ export default function TenantProfilePage() {
   // Record Cash Payment mutation
   const recordCashMutation = useMutation({
     mutationFn: (invoiceId: string) =>
-      api(`/payments/cash`, {
+      api("/payments/cash", {
         method: "POST",
-        body: {
-          invoice_id: invoiceId,
-          amount_paise: invoices?.find((x) => x.id === invoiceId)?.amount_paise,
-        },
+        body: { invoice_id: invoiceId },
       }),
     onSuccess: () => {
       refetchInvoices();
       refetchPayments();
       qc.invalidateQueries({ queryKey: ["tenants"] });
-      push("Cash payment recorded & invoice marked paid.");
+      push("Cash payment recorded & invoice settled!");
       setCashOpen(false);
     },
     onError: (err: Error) => push(err.message, "error"),
   });
 
-
-  if (loadingTenant || loadingDirectory) {
+  if (loadingTenant || !tenant) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-12 w-1/3" />
-        <Skeleton className="h-40 w-full" />
-        <Skeleton className="h-40 w-full" />
+      <div className="space-y-4">
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
 
-  if (!tenant) {
-    return <EmptyState title="Resident not found" icon="❓" hint="The resident ID is invalid or belongs to another organization." />;
-  }
+  // Live settlement calculations
+  const totalDeductionsPaise = deductionList.reduce((acc, d) => acc + d.amount_paise, 0);
+  const unbilledElecPaise = Math.round(parseFloat(unbilledElec || "0") * 100);
+  const pendingRentPaise = settlementData?.pending_rent_paise || 0;
+  const depositPaise = settlementData?.deposit_paise || dirItem?.deposit_paise || 0;
+  const netRefundPaise = Math.max(0, depositPaise - (pendingRentPaise + unbilledElecPaise + totalDeductionsPaise));
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold text-ink">{tenant.full_name}</h1>
-            {dirItem && <StatusPill status={dirItem.status} />}
+        <div className="flex items-center gap-4">
+          {tenant.photo_url ? (
+            <img
+              src={tenant.photo_url}
+              alt={tenant.full_name}
+              className="h-14 w-14 rounded-full object-cover border-2 border-accent shrink-0 shadow-sm"
+            />
+          ) : (
+            <div className="h-14 w-14 rounded-full bg-accent-soft text-accent-deep font-extrabold flex items-center justify-center text-xl shrink-0 border border-line">
+              {tenant.full_name.charAt(0)}
+            </div>
+          )}
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-xl font-bold text-ink">{tenant.full_name}</h1>
+              {dirItem && <StatusPill status={dirItem.status} />}
+              {tenant.photo_url && (
+                <span className="text-[10px] font-bold bg-good-bg text-good-text px-2 py-0.5 rounded-full">
+                  ✓ Photo Verified
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-ink-2">Resident profile and active PG booking details.</p>
           </div>
-          <p className="text-sm text-ink-2">Resident profile and active PG booking details.</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => setEditOpen(true)}>
-            Edit Profile
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            className="bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 gap-1.5"
+            onClick={() => setWaModalOpen(true)}
+          >
+            <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Send WhatsApp</span>
+          </Button>
+          <Button variant="secondary" onClick={() => setPoliceOpen(true)} className="gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+            <span>Police Verification</span>
+          </Button>
+          <Button variant="secondary" onClick={() => setEditOpen(true)} className="gap-1.5">
+            <Edit3 className="w-3.5 h-3.5 text-ink-3" />
+            <span>Edit Profile</span>
           </Button>
           {dirItem?.status === "active" && (
-            <Button variant="secondary" className="border-warn-text text-warn-text hover:bg-warn-bg/20" onClick={() => setNoticeOpen(true)}>
-              Serve Notice
+            <Button
+              variant="secondary"
+              className="border-warn-text text-warn-text hover:bg-warn-bg/20 gap-1.5"
+              onClick={() => setNoticeOpen(true)}
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Serve Notice</span>
             </Button>
           )}
           {(dirItem?.status === "active" || dirItem?.status === "notice") && (
-            <Button variant="secondary" onClick={() => setTransferOpen(true)}>
-              Transfer Room
+            <Button variant="secondary" onClick={() => setTransferOpen(true)} className="gap-1.5">
+              <ArrowRightLeft className="w-3.5 h-3.5" />
+              <span>Transfer Room</span>
             </Button>
           )}
           {(dirItem?.status === "active" || dirItem?.status === "notice") && (
-            <Button variant="primary" onClick={() => setCheckoutOpen(true)}>
-              Checkout Settlement
+            <Button variant="primary" onClick={() => setCheckoutOpen(true)} className="gap-1.5">
+              <Calculator className="w-3.5 h-3.5" />
+              <span>Checkout Settlement</span>
             </Button>
           )}
         </div>
@@ -322,7 +460,13 @@ export default function TenantProfilePage() {
         {/* Left Col: Personal & Emergency Details */}
         <div className="lg:col-span-2 space-y-6">
           <Card className="p-5 space-y-4">
-            <h2 className="text-base font-bold text-ink border-b border-line pb-2">Contact Details</h2>
+            <div className="flex items-center justify-between border-b border-line pb-2">
+              <h2 className="text-base font-bold text-ink">Personal &amp; KYC Details</h2>
+              <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)} className="text-xs gap-1">
+                <span>✏️</span> Edit Details
+              </Button>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <span className="caps-label">Phone</span>
@@ -334,9 +478,27 @@ export default function TenantProfilePage() {
                   {tenant.created_at ? new Date(tenant.created_at).toLocaleDateString("en-IN") : "—"}
                 </p>
               </div>
+              <div>
+                <span className="caps-label">Govt ID / Aadhaar / Passport</span>
+                <p className="text-sm font-semibold text-ink mt-0.5 font-mono">
+                  {tenant.govt_id || <span className="text-amber-700 italic font-normal text-xs">Not provided (optional)</span>}
+                </p>
+              </div>
+              <div>
+                <span className="caps-label">Workplace / College</span>
+                <p className="text-sm font-semibold text-ink mt-0.5">
+                  {tenant.workplace || <span className="text-ink-3 italic font-normal text-xs">Not provided</span>}
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <span className="caps-label">Permanent Hometown Address</span>
+                <p className="text-sm font-semibold text-ink mt-0.5 leading-relaxed">
+                  {tenant.permanent_address || <span className="text-amber-700 italic font-normal text-xs">Not provided</span>}
+                </p>
+              </div>
             </div>
 
-            <h3 className="text-sm font-bold text-ink pt-4 border-t border-line">Emergency contacts</h3>
+            <h3 className="text-sm font-bold text-ink pt-4 border-t border-line">Emergency &amp; Guardian Contacts</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <span className="caps-label">Emergency Contact Name</span>
@@ -361,17 +523,31 @@ export default function TenantProfilePage() {
 
           {/* KYC Documents Card */}
           <Card className="p-5 space-y-4">
-            <h2 className="text-base font-bold text-ink border-b border-line pb-2">KYC Documents</h2>
+            <div className="flex items-center justify-between border-b border-line pb-2">
+              <h2 className="text-base font-bold text-ink">KYC Documents &amp; ID Proofs</h2>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setDocModalOpen(true)}
+                className="text-xs gap-1"
+              >
+                <span>📄</span> + Upload Document
+              </Button>
+            </div>
+
             {tenant.documents && tenant.documents.length > 0 ? (
               <div className="divide-y divide-line">
                 {tenant.documents.map((doc, idx) => (
                   <div key={idx} className="flex items-center justify-between py-3">
                     <div>
                       <div className="text-sm font-semibold text-ink">{doc.label}</div>
-                      <div className="text-xs text-ink-3">Uploaded on {doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : "—"}</div>
+                      <div className="text-xs text-ink-3">
+                        Uploaded on {doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : "—"}{" "}
+                        {doc.uploaded_by && `by ${doc.uploaded_by}`}
+                      </div>
                     </div>
-                    <a href={`http://localhost:8000${doc.url}`} target="_blank" rel="noopener noreferrer">
-                      <Button variant="secondary" className="text-xs">
+                    <a href={doc.url} target="_blank" rel="noopener noreferrer">
+                      <Button variant="secondary" size="sm" className="text-xs">
                         View Document
                       </Button>
                     </a>
@@ -379,7 +555,17 @@ export default function TenantProfilePage() {
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-ink-3">No documents uploaded for this resident.</p>
+              <div className="text-center py-4 space-y-2">
+                <p className="text-xs text-ink-3">No KYC documents uploaded yet.</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setDocModalOpen(true)}
+                  className="text-xs"
+                >
+                  Upload First Document
+                </Button>
+              </div>
             )}
           </Card>
 
@@ -449,9 +635,9 @@ export default function TenantProfilePage() {
                               <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold mt-1 ${
                                 p.status === "verified"
                                   ? "bg-good-bg text-good-text"
-                                  : p.status === "rejected"
-                                    ? "bg-crit-bg text-crit-text"
-                                    : "bg-ink/10 text-ink-2"
+                                  : p.status === "claimed"
+                                  ? "bg-warn-bg text-warn-text"
+                                  : "bg-crit-bg text-crit-text"
                               }`}>
                                 {p.status}
                               </span>
@@ -488,217 +674,378 @@ export default function TenantProfilePage() {
           )}
         </div>
 
-        {/* Right Col: Tenancy / Bed details */}
+        {/* Right Col: Current Tenancy Info */}
         <div className="space-y-6">
-          <Card className="p-5 space-y-4 border border-accent/20 bg-accent-soft/10">
-            <h2 className="text-base font-bold text-accent-deep border-b border-accent/20 pb-2">Active Booking</h2>
-            {dirItem && dirItem.status !== "moved_out" ? (
-              <div className="space-y-4">
+          <Card className="p-5 space-y-4">
+            <h2 className="text-base font-bold text-ink border-b border-line pb-2">Active Booking</h2>
+            {dirItem ? (
+              <div className="space-y-3 text-xs">
                 <div>
-                  <span className="caps-label text-accent-deep">Property</span>
-                  <div className="text-base font-bold text-ink mt-0.5">{dirItem.property_name}</div>
+                  <span className="caps-label">Property</span>
+                  <p className="text-sm font-semibold text-ink mt-0.5">{dirItem.property_name}</p>
                 </div>
-
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="caps-label text-accent-deep">Room / Bed</span>
-                    <div className="text-sm font-bold text-ink mt-0.5">
-                      Room {dirItem.room_number} — Bed {dirItem.bed_label}
-                    </div>
+                    <span className="caps-label">Room</span>
+                    <p className="text-sm font-semibold text-ink mt-0.5">{dirItem.room_number}</p>
                   </div>
                   <div>
-                    <span className="caps-label text-accent-deep">Rent Rate</span>
-                    <div className="text-sm font-bold text-ink mt-0.5">
-                      {dirItem.agreed_rent_paise ? formatMoney(dirItem.agreed_rent_paise) : "—"} / mo
-                    </div>
+                    <span className="caps-label">Bed</span>
+                    <p className="text-sm font-semibold text-ink mt-0.5">{dirItem.bed_label}</p>
                   </div>
                 </div>
-
-                <div className="grid grid-cols-2 gap-4 border-t border-accent/10 pt-3">
-                  <div>
-                    <span className="caps-label text-accent-deep">Security Deposit</span>
-                    <div className="text-sm font-mono font-bold text-ink mt-0.5">
-                      {dirItem.deposit_paise ? formatMoney(dirItem.deposit_paise) : "—"}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="caps-label text-accent-deep">Status</span>
-                    <div className="mt-0.5">
-                      <StatusPill status={dirItem.status} />
-                    </div>
-                  </div>
+                <div className="border-t border-line pt-2">
+                  <span className="caps-label">Monthly Rent</span>
+                  <p className="text-base font-bold font-mono text-ink mt-0.5">
+                    {dirItem.agreed_rent_paise ? formatMoney(dirItem.agreed_rent_paise) : "—"}
+                  </p>
+                </div>
+                <div>
+                  <span className="caps-label">Security Deposit</span>
+                  <p className="text-sm font-bold font-mono text-ink mt-0.5">
+                    {dirItem.deposit_paise ? formatMoney(dirItem.deposit_paise) : "—"}
+                  </p>
                 </div>
 
                 {dirItem.magic_token && (
-                  <div className="border-t border-accent/10 pt-3 space-y-2">
-                    <span className="caps-label text-accent-deep block">Tenant Portal Link</span>
-                    <input
-                      type="text"
-                      readOnly
-                      value={`${window.location.origin}/portal/${dirItem.magic_token}`}
-                      className="w-full bg-surface border border-line text-xs rounded-lg px-2 py-1 outline-none font-mono text-ink-2"
-                    />
-                    <Button
-                      variant="secondary"
-                      className="w-full text-xs"
-                      onClick={() => {
-                        navigator.clipboard.writeText(`${window.location.origin}/portal/${dirItem.magic_token}`);
-                        push("Portal link copied to clipboard!");
-                      }}
-                    >
-                      Copy Link
-                    </Button>
-                    <Button
-                      variant="primary"
-                      className="w-full text-xs bg-accent text-white mt-1"
-                      onClick={() => generateInvoiceMutation.mutate()}
-                      loading={generateInvoiceMutation.isPending}
-                    >
-                      📄 Generate Rent Invoice (Mock)
-                    </Button>
+                  <div className="border-t border-line pt-3 space-y-2">
+                    <span className="caps-label">Tenant Portal Link</span>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={`${typeof window !== "undefined" ? window.location.origin : ""}/portal/${dirItem.magic_token}`}
+                        className="flex-1 min-w-[160px] text-[10px] p-2 bg-bg border border-line rounded select-all font-mono"
+                      />
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="text-xs whitespace-nowrap"
+                        onClick={() => {
+                          navigator.clipboard.writeText(`${window.location.origin}/portal/${dirItem.magic_token}`);
+                          push("Portal Link copied to clipboard!");
+                        }}
+                      >
+                        Copy
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="text-xs whitespace-nowrap bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 gap-1"
+                        onClick={() => {
+                          const portalUrl = `${window.location.origin}/portal/${dirItem.magic_token}`;
+                          const msg = `🌟 Hi ${tenant.full_name}, welcome to ${dirItem.property_name}! Here is your passwordless Resident Portal link to view your rent dues, food menu & payment receipts:\n${portalUrl}`;
+                          openWhatsApp(tenant.phone, msg);
+                        }}
+                        title="Send portal link via WhatsApp"
+                      >
+                        <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>WhatsApp</span>
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="text-center py-6">
-                <p className="text-sm text-ink-2 mb-3">No active PG booking found for this resident.</p>
-                <Link href="/tenants/onboard">
-                  <Button className="w-full">Book a Bed</Button>
-                </Link>
-              </div>
+              <p className="text-xs text-ink-3">No active booking assigned.</p>
             )}
           </Card>
         </div>
       </div>
 
-      {/* Edit Profile Modal */}
-      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Resident Profile">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            updateMutation.mutate({
-              full_name: fullName,
-              phone: phone,
-              emergency_contact_name: emergencyName || null,
-              emergency_contact_phone: emergencyPhone || null,
-              parent_contact_name: parentName || null,
-              parent_contact_phone: parentPhone || null,
-            });
-          }}
-          className="space-y-4"
-        >
-          <Field label="Full Name">
-            <TextInput value={fullName} onChange={(e) => setFullName(e.target.value)} required />
-          </Field>
-          <Field label="Phone">
-            <TextInput value={phone} onChange={(e) => setPhone(e.target.value)} required />
-          </Field>
-          <Field label="Emergency Contact Name">
-            <TextInput value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} />
-          </Field>
-          <Field label="Emergency Contact Phone">
-            <TextInput value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} />
-          </Field>
-          <Field label="Parent/Guardian Name">
-            <TextInput value={parentName} onChange={(e) => setParentName(e.target.value)} />
-          </Field>
-          <Field label="Parent/Guardian Phone">
-            <TextInput value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} />
-          </Field>
-
-          <div className="flex justify-end gap-2 pt-4">
-            <Button type="button" variant="secondary" onClick={() => setEditOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={updateMutation.isPending}>
-              Save Changes
-            </Button>
+      {/* Police Verification Modal */}
+      <Modal open={policeOpen} onClose={() => setPoliceOpen(false)} title="Tenant Police Verification Form">
+        {loadingPolice || !policeData ? (
+          <div className="space-y-3 p-4">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-64 w-full" />
           </div>
-        </form>
+        ) : (
+          <PoliceVerificationDocument data={policeData} onClose={() => setPoliceOpen(false)} />
+        )}
       </Modal>
 
-      {/* Serve Notice Modal */}
-      <Modal open={noticeOpen} onClose={() => setNoticeOpen(false)} title="Serve Notice to Vacate">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            serveNoticeMutation.mutate();
-          }}
-          className="space-y-4"
-        >
-          <p className="text-sm text-ink-2">
-            Are you sure you want to serve notice to vacate? This will set the resident status to <strong>notice</strong> and release the bed on checkout.
-          </p>
-          <Field label="Notice Date">
-            <TextInput type="date" value={noticeDate} onChange={(e) => setNoticeDate(e.target.value)} required />
-          </Field>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setNoticeOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={serveNoticeMutation.isPending} className="bg-warn-text text-white">
-              Confirm Notice
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Checkout & Settlement Modal */}
-      <Modal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} title="Move Out Checkout Settlement">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            checkoutMutation.mutate();
-          }}
-          className="space-y-4"
-        >
-          <p className="text-sm text-ink-2">
-            Settle the security deposit and move the resident out. This will release the bed, mark the tenancy as archived, and revoke the portal magic link.
-          </p>
-
-          <div className="p-4 border border-line rounded-lg bg-bg/20 space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-ink-2">Deposit Collected:</span>
-              <span className="font-mono text-ink font-bold">
-                {dirItem?.deposit_paise ? formatMoney(dirItem.deposit_paise) : "₹0.00"}
-              </span>
+      {/* Move Out & Settlement Wizard Modal */}
+      <Modal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} title="Move Out &amp; Security Deposit Reconciliation">
+        <div className="space-y-5">
+          {loadingSettlement ? (
+            <div className="space-y-3 p-4">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-28 w-full" />
             </div>
-            <div className="flex justify-between text-sm border-t border-line pt-2">
-              <span className="text-ink-2">Est. Refund:</span>
-              <span className="font-mono text-good-text font-bold">
-                {dirItem?.deposit_paise
-                  ? formatMoney(Math.max(0, dirItem.deposit_paise - Math.round(parseFloat(deductions || "0") * 100)))
-                  : "₹0.00"}
-              </span>
+          ) : settlementStep === 1 ? (
+            /* Step 1: Inspection, Dues & Deductions Breakdown */
+            <div className="space-y-4">
+              {/* Financial Summary Card */}
+              <div className="p-4 border border-line rounded-lg bg-bg/25 space-y-2.5 text-xs">
+                <div className="flex justify-between items-center text-sm font-semibold">
+                  <span className="text-ink-2">Security Deposit Collected:</span>
+                  <span className="font-mono text-ink font-bold">{formatMoney(depositPaise)}</span>
+                </div>
+
+                <div className="flex justify-between items-center text-crit-text">
+                  <span>- Unpaid Rent Dues:</span>
+                  <span className="font-mono font-bold">{formatMoney(pendingRentPaise)}</span>
+                </div>
+
+                <div className="flex justify-between items-center text-crit-text">
+                  <span>- Unbilled Electricity:</span>
+                  <span className="font-mono font-bold">{formatMoney(unbilledElecPaise)}</span>
+                </div>
+
+                <div className="flex justify-between items-center text-crit-text">
+                  <span>- Itemized Damage/Repair Deductions:</span>
+                  <span className="font-mono font-bold">{formatMoney(totalDeductionsPaise)}</span>
+                </div>
+
+                <div className="border-t border-line pt-2 flex justify-between items-center text-sm">
+                  <span className="font-bold text-ink">Estimated Refund to Resident:</span>
+                  <span className="font-mono text-base font-extrabold text-emerald-700">
+                    {formatMoney(netRefundPaise)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Notice & Move-out dates */}
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Notice Date">
+                  <TextInput
+                    type="date"
+                    value={settlementData?.notice_date || noticeDate}
+                    readOnly
+                  />
+                </Field>
+                <Field label="Move-Out / Inspection Date">
+                  <TextInput
+                    type="date"
+                    value={noticeDate}
+                    onChange={(e) => setNoticeDate(e.target.value)}
+                  />
+                </Field>
+              </div>
+
+              {/* Unbilled Electricity */}
+              <Field label="Unbilled Electricity Units (₹)">
+                <TextInput
+                  type="number"
+                  value={unbilledElec}
+                  onChange={(e) => setUnbilledElec(e.target.value)}
+                  placeholder="0"
+                />
+              </Field>
+
+              {/* Itemized Deductions Adder */}
+              <div className="border border-line rounded-lg p-3 space-y-3 bg-surface">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink-2">
+                    Add Deduction / Repair Line Item
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <Select
+                    value={deductionCategory}
+                    onChange={(e) => setDeductionCategory(e.target.value)}
+                  >
+                    <option value="Painting & Deep Cleaning">Painting &amp; Deep Cleaning</option>
+                    <option value="Room Fixtures / Furniture Damage">Furniture / Fan Damage</option>
+                    <option value="Key / Lock Replacement">Key &amp; Lock Loss</option>
+                    <option value="Notice Shortfall Penalty">Notice Shortfall</option>
+                    <option value="Other Deductions">Other</option>
+                  </Select>
+
+                  <TextInput
+                    type="number"
+                    value={deductionAmount}
+                    onChange={(e) => setDeductionAmount(e.target.value)}
+                    placeholder="Amount (₹)"
+                  />
+
+                  <TextInput
+                    value={deductionReason}
+                    onChange={(e) => setDeductionReason(e.target.value)}
+                    placeholder="Reason / Details"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={!deductionAmount || parseFloat(deductionAmount) <= 0}
+                    onClick={() => {
+                      setDeductionList([
+                        ...deductionList,
+                        {
+                          category: deductionCategory,
+                          amount_paise: Math.round(parseFloat(deductionAmount) * 100),
+                          reason: deductionReason || deductionCategory,
+                        },
+                      ]);
+                      setDeductionAmount("");
+                      setDeductionReason("");
+                    }}
+                  >
+                    + Add Deduction Item
+                  </Button>
+                </div>
+
+                {/* Deductions table */}
+                {deductionList.length > 0 && (
+                  <div className="mt-2 divide-y divide-line border-t border-line text-xs">
+                    {deductionList.map((d, idx) => (
+                      <div key={idx} className="flex justify-between items-center py-1.5">
+                        <div>
+                          <span className="font-bold text-ink">{d.category}</span>: {d.reason}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-crit-text">{formatMoney(d.amount_paise)}</span>
+                          <button
+                            type="button"
+                            onClick={() => setDeductionList(deductionList.filter((_, i) => i !== idx))}
+                            className="text-crit-text hover:underline text-[10px]"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <Field label="Move-Out Inspection Notes">
+                <TextInput
+                  value={inspectionNotes}
+                  onChange={(e) => setInspectionNotes(e.target.value)}
+                  placeholder="e.g. Bed condition checked, 2 keys returned, AC remote working."
+                />
+              </Field>
+
+              <div className="flex justify-end gap-2 pt-3">
+                <Button type="button" variant="secondary" onClick={() => setCheckoutOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  loading={saveSettlementDraftMut.isPending}
+                  onClick={() => {
+                    saveSettlementDraftMut.mutate({
+                      notice_date: settlementData?.notice_date || noticeDate,
+                      move_out_date: noticeDate,
+                      deductions_paise: totalDeductionsPaise,
+                      unbilled_electricity_paise: unbilledElecPaise,
+                      deduction_breakdown: deductionList,
+                      inspection_notes: inspectionNotes,
+                    });
+                  }}
+                >
+                  Proceed to Refund &amp; Finalize →
+                </Button>
+              </div>
             </div>
-          </div>
+          ) : (
+            /* Step 2: Record Refund Payout & Release Bed */
+            <div className="space-y-4">
+              <div className="p-4 rounded-lg bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+                <div className="text-xs font-bold text-emerald-900 uppercase tracking-wider">
+                  Final Settlement Summary
+                </div>
+                <div className="text-sm font-semibold text-emerald-950">
+                  Total Refund Payable to {tenant.full_name}:{" "}
+                  <span className="font-mono text-base font-extrabold text-emerald-700">
+                    {formatMoney(netRefundPaise)}
+                  </span>
+                </div>
+                <div className="text-[11px] text-emerald-800">
+                  (Deposit: {formatMoney(depositPaise)} - Dues: {formatMoney(pendingRentPaise + unbilledElecPaise + totalDeductionsPaise)})
+                </div>
+              </div>
 
-          <Field label="Deductions / Penalties (₹)">
-            <TextInput
-              type="number"
-              value={deductions}
-              onChange={(e) => setDeductions(e.target.value)}
-              placeholder="e.g. 1500 (Room repairs/painting)"
-            />
-          </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRefundMode("upi")}
+                  className={`p-3 rounded-lg border text-left text-xs ${
+                    refundMode === "upi"
+                      ? "border-accent bg-accent-soft text-accent-deep font-bold"
+                      : "border-line bg-surface"
+                  }`}
+                >
+                  UPI Refund
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRefundMode("bank")}
+                  className={`p-3 rounded-lg border text-left text-xs ${
+                    refundMode === "bank"
+                      ? "border-accent bg-accent-soft text-accent-deep font-bold"
+                      : "border-line bg-surface"
+                  }`}
+                >
+                  Bank NEFT / IMPS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRefundMode("cash")}
+                  className={`p-3 rounded-lg border text-left text-xs ${
+                    refundMode === "cash"
+                      ? "border-accent bg-accent-soft text-accent-deep font-bold"
+                      : "border-line bg-surface"
+                  }`}
+                >
+                  Cash Settlement
+                </button>
+              </div>
 
-          <Field label="Deduction Reason">
-            <TextInput
-              value={deductionReason}
-              onChange={(e) => setDeductionReason(e.target.value)}
-              placeholder="e.g. Broken fan / painting charges"
-            />
-          </Field>
+              {refundMode !== "cash" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Field label={refundMode === "upi" ? "Resident UPI ID" : "Resident Bank Account / IFSC"}>
+                    <TextInput
+                      value={refundAccount}
+                      onChange={(e) => setRefundAccount(e.target.value)}
+                      placeholder={refundMode === "upi" ? "tenant@upi" : "A/C: 12345678, IFSC: HDFC0001"}
+                    />
+                  </Field>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setCheckoutOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={checkoutMutation.isPending} className="bg-crit-text text-white">
-              Settle &amp; Checkout
-            </Button>
-          </div>
-        </form>
+                  <Field label="Transaction UTR / Ref Number">
+                    <TextInput
+                      value={refundUtr}
+                      onChange={(e) => setRefundUtr(e.target.value)}
+                      placeholder="e.g. 423985729384"
+                    />
+                  </Field>
+                </div>
+              )}
+
+              <p className="text-[11px] text-ink-3">
+                Finalizing will archive this tenancy, release Bed {dirItem?.bed_label} back to <strong>Vacant</strong> status, and revoke portal access.
+              </p>
+
+              <div className="flex justify-between items-center pt-3 border-t border-line">
+                <Button type="button" variant="secondary" onClick={() => setSettlementStep(1)}>
+                  ← Back to Calculations
+                </Button>
+
+                <Button
+                  type="button"
+                  className="bg-crit-text text-white hover:bg-rose-700"
+                  loading={finalizeSettlementMut.isPending}
+                  onClick={() => {
+                    finalizeSettlementMut.mutate({
+                      refund_mode: refundMode,
+                      refund_utr: refundUtr || undefined,
+                      refund_account_info: refundAccount || undefined,
+                    });
+                  }}
+                >
+                  ✓ Finalize Checkout &amp; Release Bed
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       </Modal>
 
       {/* Collect Cash Modal */}
@@ -811,6 +1158,239 @@ export default function TenantProfilePage() {
           </div>
         </form>
       </Modal>
+
+      {/* Edit Profile & KYC Details Modal */}
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Resident &amp; KYC Profile">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateMutation.mutate({
+              full_name: fullName,
+              phone,
+              govt_id: govtId || null,
+              permanent_address: permAddress || null,
+              workplace: workplace || null,
+              emergency_contact_name: emergencyName || null,
+              emergency_contact_phone: emergencyPhone || null,
+              parent_contact_name: parentName || null,
+              parent_contact_phone: parentPhone || null,
+            });
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Full Name">
+              <TextInput
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Resident full name"
+                required
+              />
+            </Field>
+
+            <Field label="Phone Number">
+              <TextInput
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="Mobile number"
+                required
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-line">
+            <Field label="Govt ID Number (Aadhaar / PAN / Passport)" hint="Official government identity">
+              <TextInput
+                value={govtId}
+                onChange={(e) => setGovtId(e.target.value)}
+                placeholder="e.g. 4930 1928 3920"
+              />
+            </Field>
+
+            <Field label="Workplace / College / Employer">
+              <TextInput
+                value={workplace}
+                onChange={(e) => setWorkplace(e.target.value)}
+                placeholder="e.g. TCS / Delhi University"
+              />
+            </Field>
+          </div>
+
+          <Field label="Permanent Hometown Address" hint="Residential address for police verification">
+            <TextInput
+              value={permAddress}
+              onChange={(e) => setPermAddress(e.target.value)}
+              placeholder="e.g. Flat 102, Shanti Vihar, Jaipur, Rajasthan"
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-line">
+            <Field label="Guardian / Parent Name">
+              <TextInput
+                value={parentName}
+                onChange={(e) => setParentName(e.target.value)}
+                placeholder="Parent full name"
+              />
+            </Field>
+
+            <Field label="Guardian Phone">
+              <TextInput
+                value={parentPhone}
+                onChange={(e) => setParentPhone(e.target.value)}
+                placeholder="Parent contact number"
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-line">
+            <Field label="Emergency Contact Name">
+              <TextInput
+                value={emergencyName}
+                onChange={(e) => setEmergencyName(e.target.value)}
+                placeholder="Emergency contact person"
+              />
+            </Field>
+
+            <Field label="Emergency Phone">
+              <TextInput
+                value={emergencyPhone}
+                onChange={(e) => setEmergencyPhone(e.target.value)}
+                placeholder="Emergency contact phone"
+              />
+            </Field>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
+            <Button type="button" variant="secondary" onClick={() => setEditOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={updateMutation.isPending}>
+              Save Changes
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Serve Notice Modal */}
+      <Modal open={noticeOpen} onClose={() => setNoticeOpen(false)} title="Serve Move-Out Notice">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            serveNoticeMutation.mutate();
+          }}
+          className="space-y-4 text-xs"
+        >
+          <p className="text-ink-2">
+            Record notice of departure for <strong>{tenant.full_name}</strong>. This sets the tenancy status to <strong>Notice</strong> and starts the vacancy transition.
+          </p>
+
+          <Field label="Notice Submission Date">
+            <TextInput
+              type="date"
+              value={noticeDate}
+              onChange={(e) => setNoticeDate(e.target.value)}
+              required
+            />
+          </Field>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
+            <Button type="button" variant="secondary" onClick={() => setNoticeOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="bg-warn-text text-white hover:brightness-110"
+              loading={serveNoticeMutation.isPending}
+            >
+              Confirm Notice
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Staff Upload KYC Document Modal */}
+      <Modal
+        open={docModalOpen}
+        onClose={() => {
+          setDocModalOpen(false);
+          setDocFile(null);
+        }}
+        title="Upload KYC Document / ID Proof"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (docFile) {
+              uploadStaffDocMutation.mutate(docFile);
+            }
+          }}
+          className="space-y-4 text-xs"
+        >
+          <Field label="Document Title / Category">
+            <TextInput
+              value={docLabel}
+              onChange={(e) => setDocLabel(e.target.value)}
+              placeholder="e.g. Aadhaar Card / College ID / Police Form Acknowledgment"
+              required
+            />
+          </Field>
+
+          <div className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-line rounded-xl bg-bg/40 space-y-3">
+            <label className="cursor-pointer">
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                className="hidden"
+                required
+              />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-line text-ink font-semibold hover:bg-bg transition text-xs shadow-sm">
+                <span>📁</span> Choose File (PDF / Image)
+              </span>
+            </label>
+            {docFile && (
+              <span className="text-[11px] text-ink-2 font-medium">
+                {docFile.name} ({(docFile.size / 1024).toFixed(1)} KB)
+              </span>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setDocModalOpen(false);
+                setDocFile(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={!docFile}
+              loading={uploadStaffDocMutation.isPending}
+            >
+              Upload Document
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Send WhatsApp Modal with Template Selector */}
+      <SendWhatsAppModal
+        open={waModalOpen}
+        onClose={() => setWaModalOpen(false)}
+        target={{
+          name: tenant.full_name,
+          phone: tenant.phone,
+          property_name: dirItem?.property_name,
+          room_number: dirItem?.room_number,
+          bed_label: dirItem?.bed_label,
+          agreed_rent_paise: dirItem?.agreed_rent_paise,
+          magic_token: dirItem?.magic_token,
+        }}
+      />
     </div>
   );
 }

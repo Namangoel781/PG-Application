@@ -40,6 +40,7 @@ export default function OnboardTenantPage() {
   const [prorataMode, setProrataMode] = useState("actual_days");
   const [govtId, setGovtId] = useState("");
   const [permAddress, setPermAddress] = useState("");
+  const [workplace, setWorkplace] = useState("");
   const [specialTerms, setSpecialTerms] = useState("");
   const [docs, setDocs] = useState<KYCFile[]>([
     { label: "Aadhaar / ID Proof", url: null, uploading: false },
@@ -143,6 +144,9 @@ export default function OnboardTenantPage() {
         body: {
           full_name: fullName,
           phone,
+          govt_id: govtId || null,
+          permanent_address: permAddress || null,
+          workplace: workplace || null,
           emergency_contact_name: emergencyName || null,
           emergency_contact_phone: emergencyPhone || null,
           parent_contact_name: parentName || null,
@@ -322,9 +326,14 @@ export default function OnboardTenantPage() {
                   <TextInput value={permAddress} onChange={(e) => setPermAddress(e.target.value)} placeholder="Home town address" />
                 </Field>
               </div>
-              <Field label="Special terms for this tenant" hint="e.g. owner will provide a fridge; one two-wheeler parking">
-                <TextInput value={specialTerms} onChange={(e) => setSpecialTerms(e.target.value)} placeholder="Optional" />
-              </Field>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label="Special terms for this tenant" hint="e.g. owner will provide a fridge; one two-wheeler parking">
+                  <TextInput value={specialTerms} onChange={(e) => setSpecialTerms(e.target.value)} placeholder="Optional" />
+                </Field>
+                <Field label="Workplace / College / Employer">
+                  <TextInput value={workplace} onChange={(e) => setWorkplace(e.target.value)} placeholder="e.g. Infosys / MIT University" />
+                </Field>
+              </div>
             </div>
             <div className="space-y-2">
               <span className="caps-label">KYC documents</span>

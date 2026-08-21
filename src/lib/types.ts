@@ -16,6 +16,8 @@ export interface Property {
   address: string | null;
   property_type: "boys" | "girls" | "co-living";
   is_archived: boolean;
+  has_meals?: boolean;
+  has_visitors?: boolean;
 }
 
 export interface Bed {
@@ -67,6 +69,7 @@ export interface Settings {
   gstin: string | null;
   business_details: BusinessDetails;
   wa_templates: Record<string, string>;
+  notification_matrix?: Record<string, boolean>;
 }
 
 export interface BankAccount {
@@ -128,6 +131,9 @@ export interface Tenant {
   full_name: string;
   phone: string;
   photo_url: string | null;
+  govt_id: string | null;
+  permanent_address: string | null;
+  workplace: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   parent_contact_name: string | null;
@@ -205,5 +211,182 @@ export interface PaymentReceiptData {
   bed_label: string;
   line_items: Array<{ label: string; amount_paise: number; note?: string }>;
 }
+
+export type MealType = "breakfast" | "lunch" | "snacks" | "dinner";
+
+export interface MealMenuItem {
+  id: string;
+  property_id: string;
+  day_of_week: number;
+  meal_type: MealType;
+  items: string;
+  is_special: boolean;
+}
+
+export interface MealHeadcountItem {
+  meal_type: MealType;
+  label: string;
+  cutoff_time: string;
+  is_past_cutoff: boolean;
+  total_residents: number;
+  opt_outs: number;
+  guests: number;
+  expected_plates: number;
+  menu_items: string;
+  is_special?: boolean;
+}
+
+export interface TenantMealStatus {
+  meal_type: MealType;
+  label: string;
+  items: string;
+  is_special: boolean;
+  cutoff_time: string;
+  is_past_cutoff: boolean;
+  opt_out: boolean;
+  guest_count: number;
+}
+
+export interface MoveOutSettlementData {
+  id: string;
+  tenancy_id: string;
+  tenant_name: string;
+  phone: string;
+  property_name: string;
+  room_number: string;
+  bed_label: string;
+  join_date: string;
+  notice_date: string;
+  move_out_date: string;
+  deposit_paise: number;
+  pending_rent_paise: number;
+  unbilled_electricity_paise: number;
+  deductions_paise: number;
+  deduction_breakdown: Array<{ category: string; amount_paise: number; reason: string }>;
+  net_refund_paise: number;
+  status: "draft" | "tenant_approved" | "settled" | "disputed";
+  refund_mode: string | null;
+  refund_utr: string | null;
+  refund_account_info: string | null;
+  inspection_notes: string | null;
+  settled_at: string | null;
+}
+
+export interface VisitorPassItem {
+  id: string;
+  property_id: string;
+  property_name?: string;
+  tenancy_id: string;
+  tenant_name?: string;
+  room_number?: string;
+  visitor_name: string;
+  phone: string;
+  relation: string;
+  visit_type: "day_visit" | "overnight_stay";
+  expected_arrival: string;
+  expected_departure: string | null;
+  actual_check_in: string | null;
+  actual_check_out: string | null;
+  status: "pending" | "approved" | "rejected" | "checked_in" | "checked_out";
+  overnight_charge_paise: number;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface AnalyticsOverviewData {
+  occupancy: {
+    total_beds: number;
+    occupied_beds: number;
+    vacant_beds: number;
+    notice_beds: number;
+    blocked_beds: number;
+    occupancy_pct: number;
+  };
+  financials: {
+    billed_paise: number;
+    collected_paise: number;
+    collection_pct: number;
+    expenses_paise: number;
+    net_operating_income_paise: number;
+  };
+  aging_dues: {
+    current_paise: number;
+    days_1_7_paise: number;
+    days_8_30_paise: number;
+    days_30_plus_paise: number;
+    total_overdue_paise: number;
+    overdue_count: number;
+  };
+  property_breakdown: Array<{
+    id: string;
+    name: string;
+    total_beds: number;
+    occupied_beds: number;
+    vacant_beds: number;
+    occupancy_pct: number;
+    collected_paise: number;
+    billed_paise: number;
+  }>;
+  recent_activity: Array<{
+    id: string;
+    type: "payment" | "complaint" | "lead" | "visitor" | "notice";
+    title: string;
+    subtitle: string;
+    timestamp: string;
+    amount_paise?: number;
+    status?: string;
+  }>;
+}
+
+export interface NotificationMatrixSettings {
+  auto_invoice_created: boolean;
+  auto_rent_reminder: boolean;
+  auto_payment_receipt: boolean;
+  auto_welcome_onboarding: boolean;
+  auto_agreement_ready: boolean;
+  auto_gate_pass_approved: boolean;
+  auto_complaint_status: boolean;
+  auto_moveout_settlement: boolean;
+  auto_daily_menu: boolean;
+}
+
+export type WhatsAppEventType =
+  | "welcome"
+  | "rent_invoice"
+  | "rent_reminder"
+  | "overdue_nudge"
+  | "receipt"
+  | "agreement"
+  | "settlement"
+  | "gate_pass"
+  | "complaint"
+  | "meal_menu"
+  | "announcement"
+  | "custom";
+
+export interface NotificationLogItem {
+  id: string;
+  org_id: string;
+  event_type: WhatsAppEventType;
+  recipient_name: string;
+  recipient_phone: string;
+  message: string;
+  channel: string;
+  status: "sent" | "delivered" | "failed" | "queued";
+  wa_link: string | null;
+  metadata?: Record<string, any>;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface WhatsAppSendPayload {
+  recipient_name: string;
+  recipient_phone: string;
+  event_type: WhatsAppEventType;
+  variables?: Record<string, string | number>;
+  custom_message?: string;
+  metadata?: Record<string, any>;
+}
+
 
 

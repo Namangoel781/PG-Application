@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4F46E5" />
+      <stop offset="50%" stop-color="#4338CA" />
+      <stop offset="100%" stop-color="#312E81" />
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  <!-- Background rounded app squircle -->
+  <rect width="512" height="512" rx="112" fill="url(#grad)" />
+  <rect width="512" height="256" rx="112" fill="url(#glow)" />
+
+  <!-- Modern Co-Living PG Building / Bed Icon -->
+  <g filter="url(#shadow)" transform="translate(64, 64) scale(0.75)">
+    <!-- Roof / Crest -->
+    <path d="M256 32L48 192h64v240h288V192h64L256 32z" fill="#FFFFFF" fill-opacity="0.95" />
+    <!-- Doorway / Gateway Arch -->
+    <path d="M208 432V288c0-26.5 21.5-48 48-48s48 21.5 48 48v144h-96z" fill="url(#grad)" />
+    <!-- Glowing Window Panes -->
+    <rect x="144" y="208" width="48" height="48" rx="8" fill="#FCD34D" />
+    <rect x="320" y="208" width="48" height="48" rx="8" fill="#FCD34D" />
+    <!-- Sparkle / Modern Star Accent -->
+    <path d="M416 96l12 28 28 12-28 12-12 28-12-28-28-12 28-12z" fill="#38BDF8" />
+  </g>
+</svg>

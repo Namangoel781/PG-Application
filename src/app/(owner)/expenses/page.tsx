@@ -12,6 +12,7 @@ import { Field, TextInput, Select } from "@/components/ui/Field";
 import { EmptyState, Skeleton } from "@/components/ui/Misc";
 import { useToast } from "@/components/ui/Toast";
 import { formatMoney } from "@/lib/format";
+import { Receipt, Plus, TrendingDown, Calendar, PieChart, Trash2, Filter } from "lucide-react";
 
 interface ExpenseItem {
   id: string;
@@ -176,7 +177,10 @@ export default function ExpensesPage() {
           </p>
         </div>
         <div>
-          <Button onClick={() => setAddOpen(true)}>+ Record Expense</Button>
+          <Button onClick={() => setAddOpen(true)} className="gap-1.5 shadow-sm">
+            <Plus className="w-3.5 h-3.5" />
+            <span>Record Expense</span>
+          </Button>
         </div>
       </div>
 

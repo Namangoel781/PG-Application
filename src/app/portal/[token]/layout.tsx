@@ -10,6 +10,7 @@ interface TenantProfile {
   tenant_id: string;
   full_name: string;
   phone: string;
+  photo_url?: string | null;
   property_name: string | null;
   room_number: string | null;
   bed_label: string | null;
@@ -17,6 +18,8 @@ interface TenantProfile {
   deposit_paise: number;
   join_date: string;
   status: string;
+  has_meals?: boolean;
+  has_visitors?: boolean;
 }
 
 import { useState } from "react";
@@ -50,6 +53,8 @@ export default function TenantPortalLayout({ children }: { children: React.React
 
   const nav = [
     { href: `/portal/${token}`, label: "Portal Home", icon: "🏠" },
+    { href: `/portal/${token}/meals`, label: "Meals & Mess", icon: "🍽️" },
+    { href: `/portal/${token}/visitors`, label: "Visitor Passes", icon: "👥" },
     { href: `/portal/${token}/history`, label: "Payment History", icon: "₹" },
     { href: `/portal/${token}/agreement`, label: "Rent Agreement", icon: "📄" },
     { href: `/portal/${token}/complaints`, label: "Complaints", icon: "🛠" },
@@ -82,10 +87,23 @@ export default function TenantPortalLayout({ children }: { children: React.React
             );
           })}
         </nav>
-        <div className="border-t border-line p-4">
-          <div className="truncate text-xs font-semibold text-ink-2">Resident</div>
-          <div className="truncate text-sm font-bold text-ink">{profile.full_name}</div>
-          <div className="text-[10px] text-ink-3 mt-1">Room {profile.room_number ?? "—"}</div>
+        <div className="border-t border-line p-4 flex items-center gap-3">
+          {profile.photo_url ? (
+            <img
+              src={profile.photo_url}
+              alt={profile.full_name}
+              className="h-9 w-9 rounded-full object-cover border border-line shrink-0"
+            />
+          ) : (
+            <div className="h-9 w-9 rounded-full bg-accent-soft text-accent-deep font-bold flex items-center justify-center text-xs shrink-0">
+              {profile.full_name.charAt(0)}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs font-semibold text-ink-2">Resident</div>
+            <div className="truncate text-sm font-bold text-ink">{profile.full_name}</div>
+            <div className="text-[10px] text-ink-3 truncate">Room {profile.room_number ?? "—"}</div>
+          </div>
         </div>
       </aside>
 

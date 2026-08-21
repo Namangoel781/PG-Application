@@ -11,6 +11,8 @@ import { Field, Select } from "@/components/ui/Field";
 import { EmptyState, FilterChips, Skeleton } from "@/components/ui/Misc";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useToast } from "@/components/ui/Toast";
+import { openWhatsApp } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/ui/Icons";
 
 interface Complaint {
   id: string;
@@ -263,7 +265,19 @@ export default function ComplaintsPage() {
               />
             </Field>
 
-            <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+            <div className="flex flex-wrap justify-end items-center gap-2 border-t border-line pt-3">
+              <Button
+                variant="secondary"
+                className="bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 gap-1.5 text-xs"
+                onClick={() => {
+                  const msg = `🛠️ *Complaint Status Update*\nHi ${selected.tenant_name}, your complaint regarding *${selected.category}* (Room ${selected.room_number ?? ""}) is currently *${selected.status.toUpperCase()}*.\nNote: ${resolutionNote || selected.resolution_note || "Our maintenance team is addressing this."}`;
+                  openWhatsApp("", msg);
+                }}
+                title="Send WhatsApp update to resident"
+              >
+                <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
+                <span>WhatsApp Resident</span>
+              </Button>
               <Button
                 variant="secondary"
                 loading={updateMutation.isPending}

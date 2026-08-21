@@ -21,6 +21,8 @@ export const toPropertyRead = (p: Property) => ({
   address: p.address,
   property_type: p.propertyType,
   is_archived: p.isArchived,
+  has_meals: p.hasMeals,
+  has_visitors: p.hasVisitors,
 });
 
 export const bedOut = (b: Bed, tenantName?: string | null) => ({

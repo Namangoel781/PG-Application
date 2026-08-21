@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Field, Select } from "@/components/ui/Field";
 import { EmptyState, Skeleton } from "@/components/ui/Misc";
 import { useToast } from "@/components/ui/Toast";
+import { Radio, Plus, Send, Users, Clock, Building } from "lucide-react";
 
 interface Announcement {
   id: string;
@@ -55,13 +56,16 @@ export default function AnnouncementsPage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">Announcements</h1>
+          <h1 className="text-xl font-bold text-ink tracking-tight">Announcements &amp; Broadcasts</h1>
           <p className="text-sm text-ink-2">Broadcast notices to residents across a property or the whole org.</p>
         </div>
-        <Button onClick={() => setComposeOpen(true)}>+ New Announcement</Button>
+        <Button onClick={() => setComposeOpen(true)} className="gap-1.5 shadow-sm">
+          <Plus className="w-3.5 h-3.5" />
+          <span>New Announcement</span>
+        </Button>
       </div>
 
       {isLoading ? (

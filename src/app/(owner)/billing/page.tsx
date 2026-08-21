@@ -13,6 +13,19 @@ import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/lib/auth";
 import type { Property, PaymentTransactionItem } from "@/lib/types";
 import { formatMoney } from "@/lib/format";
+import { openWhatsApp } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/ui/Icons";
+import {
+  CreditCard,
+  CheckCircle2,
+  Clock,
+  Plus,
+  Zap,
+  FileText,
+  Receipt,
+  Calendar,
+  AlertTriangle,
+} from "lucide-react";
 
 interface InvoiceItem {
   id: string;
@@ -229,13 +242,14 @@ export default function BillingPage() {
       <div className="flex border-b border-line gap-4 text-xs font-bold">
         <button
           onClick={() => setActiveTab("invoices")}
-          className={`pb-2.5 transition-all border-b-2 ${
+          className={`pb-2.5 transition-all border-b-2 flex items-center gap-1.5 ${
             activeTab === "invoices"
               ? "border-accent text-accent"
               : "border-transparent text-ink-3 hover:text-ink"
           }`}
         >
-          📄 Invoices ({invoices?.length ?? 0})
+          <FileText className="w-3.5 h-3.5" />
+          <span>Invoices ({invoices?.length ?? 0})</span>
         </button>
         <button
           onClick={() => setActiveTab("approvals")}
@@ -245,7 +259,8 @@ export default function BillingPage() {
               : "border-transparent text-ink-3 hover:text-ink"
           }`}
         >
-          <span>⏳ Payment Claims</span>
+          <Clock className="w-3.5 h-3.5" />
+          <span>Payment Claims</span>
           {pendingClaims.length > 0 && (
             <span className="bg-purple-600 text-white text-[10px] px-1.5 py-0.2 rounded-full">
               {pendingClaims.length}
@@ -254,13 +269,14 @@ export default function BillingPage() {
         </button>
         <button
           onClick={() => setActiveTab("ledger")}
-          className={`pb-2.5 transition-all border-b-2 ${
+          className={`pb-2.5 transition-all border-b-2 flex items-center gap-1.5 ${
             activeTab === "ledger"
               ? "border-accent text-accent"
               : "border-transparent text-ink-3 hover:text-ink"
           }`}
         >
-          💳 Transaction Ledger ({allPayments?.length ?? 0})
+          <CreditCard className="w-3.5 h-3.5" />
+          <span>Transaction Ledger ({allPayments?.length ?? 0})</span>
         </button>
       </div>
 
@@ -353,6 +369,18 @@ export default function BillingPage() {
                           }}
                         >
                           Details
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          className="px-2 py-1 text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 gap-1"
+                          onClick={() => {
+                            const msg = `Hi ${inv.tenant_name}, your PG rent invoice for ${inv.period_month} of ${formatMoney(inv.amount_paise)} (${inv.property_name}, Rm ${inv.room_number}) is due on ${new Date(inv.due_date).toLocaleDateString("en-IN")}. Please pay online or via UPI.`;
+                            openWhatsApp("", msg);
+                          }}
+                          title="Send WhatsApp Reminder"
+                        >
+                          <WhatsAppIcon className="w-3 h-3 text-emerald-600" />
+                          <span>WhatsApp</span>
                         </Button>
                         {inv.status === "sent" && (
                           <Button
@@ -474,6 +502,7 @@ export default function BillingPage() {
                     <th className="p-3">Gateway Ref / UTR</th>
                     <th className="p-3">Amount</th>
                     <th className="p-3 text-center">Status</th>
+                    <th className="p-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -496,6 +525,23 @@ export default function BillingPage() {
                       <td className="p-3 font-extrabold font-mono text-ink">{formatMoney(p.amount_paise)}</td>
                       <td className="p-3 text-center">
                         <StatusPill status={p.status} />
+                      </td>
+                      <td className="p-3 text-right">
+                        {p.status === "verified" && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="px-2 py-1 text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 gap-1"
+                            onClick={() => {
+                              const msg = `Hi ${p.tenant_name}, thank you! We have verified your rent payment of ${formatMoney(p.amount_paise)} for invoice ${p.invoice_number ?? ""}. Your official GST receipt is recorded.`;
+                              openWhatsApp("", msg);
+                            }}
+                            title="Send WhatsApp Receipt"
+                          >
+                            <WhatsAppIcon className="w-3 h-3 text-emerald-600" />
+                            <span>WhatsApp Receipt</span>
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}

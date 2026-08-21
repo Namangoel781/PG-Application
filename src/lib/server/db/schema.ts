@@ -41,11 +41,29 @@ export type ProrataMode = "actual_days" | "thirty_day";
 export type DepositEntryType = "collected" | "deduction" | "refunded";
 
 export const DEFAULT_WA_TEMPLATES = {
-  welcome: "Hi {{name}}, welcome to {{org}}! View your PG portal here: {{link}}",
-  rent_reminder: "Hi {{name}}, your {{month}} rent of {{amount}} is due. Pay: {{link}}",
-  overdue_nudge: "Hi {{name}}, {{month}} rent {{amount}} is overdue. Please pay: {{link}}",
-  receipt: "Hi {{name}}, we received {{amount}} for {{month}}. Receipt: {{link}}",
-  announcement: "{{org}} notice: {{message}}",
+  welcome: "🌟 Welcome to {{org}}, {{name}}! Your room is {{room}} (Bed {{bed}}). Access your resident portal for rent, receipts & Wi-Fi: {{link}}",
+  rent_invoice: "🧾 Hi {{name}}, your PG rent invoice for {{month}} ({{amount}}) is generated. Due by {{due_date}}. Pay securely online: {{link}}",
+  rent_reminder: "⏰ Friendly reminder: Hi {{name}}, your {{month}} rent of {{amount}} for Room {{room}} is due on {{due_date}}. Pay here: {{link}}",
+  overdue_nudge: "⚠️ Urgent: Hi {{name}}, {{month}} rent of {{amount}} is overdue. Please settle immediately to avoid late fees: {{link}}",
+  receipt: "✅ Payment Received: Hi {{name}}, thank you! We received {{amount}} for {{month}}. Official Receipt: {{link}}",
+  agreement: "📄 Hi {{name}}, your official PG Rental Agreement is ready for {{org}}. View & sign: {{link}}",
+  settlement: "🧮 Hi {{name}}, your move-out settlement is finalized! Total refund: {{amount}}. Summary: {{link}}",
+  gate_pass: "🎟️ Hi {{guest_name}}, your Visitor Gate Pass for {{org}} is APPROVED by {{tenant_name}}! Pass Code: {{pass_code}} for {{date}}.",
+  complaint: "🛠️ Complaint Update: Hi {{name}}, your ticket #{{ticket_id}} ({{category}}) is now {{status}}. Note: {{note}}",
+  meal_menu: "🍽️ Today's Special Menu at {{org}} ({{date}}): Breakfast: {{breakfast}} | Lunch: {{lunch}} | Dinner: {{dinner}}. Mark opt-out: {{link}}",
+  announcement: "📣 Notice from {{org}}: {{message}}",
+} as const;
+
+export const DEFAULT_NOTIFICATION_MATRIX = {
+  auto_invoice_created: true,
+  auto_rent_reminder: true,
+  auto_payment_receipt: true,
+  auto_welcome_onboarding: true,
+  auto_agreement_ready: true,
+  auto_gate_pass_approved: true,
+  auto_complaint_status: true,
+  auto_moveout_settlement: true,
+  auto_daily_menu: false,
 } as const;
 
 // Shared timestamp columns (server_default now(); updated_at bumped on write).
@@ -100,6 +118,12 @@ export const organisation = pgTable("organisation", {
   waTemplates: jsonb("wa_templates")
     .$type<Record<string, string>>()
     .default(DEFAULT_WA_TEMPLATES as unknown as Record<string, string>)
+    .notNull(),
+
+  // Automated notification matrix switches
+  notificationMatrix: jsonb("notification_matrix")
+    .$type<Record<string, boolean>>()
+    .default(DEFAULT_NOTIFICATION_MATRIX as unknown as Record<string, boolean>)
     .notNull(),
 
   ...timestamps,
@@ -160,6 +184,8 @@ export const property = pgTable(
       .default("co-living")
       .notNull(),
     isArchived: boolean("is_archived").default(false).notNull(),
+    hasMeals: boolean("has_meals").default(true).notNull(),
+    hasVisitors: boolean("has_visitors").default(true).notNull(),
     ...timestamps,
   },
   (t) => ({ orgIdx: index("ix_property_org_id").on(t.orgId) }),
@@ -219,6 +245,9 @@ export const tenant = pgTable(
     fullName: varchar("full_name", { length: 200 }).notNull(),
     phone: varchar("phone", { length: 20 }).notNull(),
     photoUrl: varchar("photo_url", { length: 500 }),
+    govtId: varchar("govt_id", { length: 100 }),
+    permanentAddress: varchar("permanent_address", { length: 500 }),
+    workplace: varchar("workplace", { length: 200 }),
     emergencyContactName: varchar("emergency_contact_name", { length: 200 }),
     emergencyContactPhone: varchar("emergency_contact_phone", { length: 20 }),
     parentContactName: varchar("parent_contact_name", { length: 200 }),
@@ -558,6 +587,167 @@ export const lead = pgTable(
   }),
 );
 
+export const mealMenu = pgTable(
+  "meal_menu",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    propertyId: uuid("property_id")
+      .references(() => property.id, { onDelete: "cascade" })
+      .notNull(),
+    dayOfWeek: integer("day_of_week").notNull(), // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+    mealType: varchar("meal_type", { length: 20 }).notNull(), // "breakfast" | "lunch" | "snacks" | "dinner"
+    items: text("items").notNull(),
+    isSpecial: boolean("is_special").default(false).notNull(),
+    ...timestamps,
+  },
+  (t) => ({
+    orgIdx: index("ix_meal_menu_org_id").on(t.orgId),
+    propertyDayMealIdx: uniqueIndex("uq_meal_menu_prop_day_meal").on(
+      t.propertyId,
+      t.dayOfWeek,
+      t.mealType
+    ),
+  })
+);
+
+export const mealAttendance = pgTable(
+  "meal_attendance",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    propertyId: uuid("property_id")
+      .references(() => property.id, { onDelete: "cascade" })
+      .notNull(),
+    tenancyId: uuid("tenancy_id")
+      .references(() => tenancy.id, { onDelete: "cascade" })
+      .notNull(),
+    date: date("date").notNull(), // "YYYY-MM-DD"
+    mealType: varchar("meal_type", { length: 20 }).notNull(), // "breakfast" | "lunch" | "snacks" | "dinner"
+    optOut: boolean("opt_out").default(false).notNull(),
+    guestCount: integer("guest_count").default(0).notNull(),
+    notes: varchar("notes", { length: 200 }),
+    ...timestamps,
+  },
+  (t) => ({
+    orgIdx: index("ix_meal_attendance_org_id").on(t.orgId),
+    propertyDateMealIdx: index("ix_meal_attendance_prop_date_meal").on(
+      t.propertyId,
+      t.date,
+      t.mealType
+    ),
+    tenancyDateMealIdx: uniqueIndex("uq_meal_attendance_tenancy_date_meal").on(
+      t.tenancyId,
+      t.date,
+      t.mealType
+    ),
+  })
+);
+
+export const moveOutSettlement = pgTable(
+  "move_out_settlement",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    tenancyId: uuid("tenancy_id")
+      .references(() => tenancy.id, { onDelete: "cascade" })
+      .notNull(),
+    noticeDate: date("notice_date").notNull(),
+    moveOutDate: date("move_out_date").notNull(),
+    depositPaise: paise("deposit_paise").notNull(),
+    pendingRentPaise: paise("pending_rent_paise").default(0).notNull(),
+    unbilledElectricityPaise: paise("unbilled_electricity_paise").default(0).notNull(),
+    deductionsPaise: paise("deductions_paise").default(0).notNull(),
+    deductionBreakdown: jsonb("deduction_breakdown").$type<unknown[]>().default([]).notNull(),
+    netRefundPaise: paise("net_refund_paise").notNull(),
+    status: varchar("status", { length: 30 }).default("draft").notNull(), // draft | tenant_approved | settled | disputed
+    refundMode: varchar("refund_mode", { length: 30 }), // upi | bank | cash
+    refundUtr: varchar("refund_utr", { length: 80 }),
+    refundAccountInfo: varchar("refund_account_info", { length: 200 }),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    tenantSignatureRef: varchar("tenant_signature_ref", { length: 64 }),
+    inspectionNotes: text("inspection_notes"),
+    inspectedByUserId: uuid("inspected_by_user_id").references(() => userAccount.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (t) => ({
+    orgIdx: index("ix_move_out_settlement_org_id").on(t.orgId),
+    tenancyUnique: uniqueIndex("uq_move_out_settlement_tenancy").on(t.tenancyId),
+  })
+);
+
+export const visitorPass = pgTable(
+  "visitor_pass",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    propertyId: uuid("property_id")
+      .references(() => property.id, { onDelete: "cascade" })
+      .notNull(),
+    tenancyId: uuid("tenancy_id")
+      .references(() => tenancy.id, { onDelete: "cascade" })
+      .notNull(),
+    visitorName: varchar("visitor_name", { length: 200 }).notNull(),
+    phone: varchar("phone", { length: 20 }).notNull(),
+    relation: varchar("relation", { length: 50 }).notNull(),
+    visitType: varchar("visit_type", { length: 20 }).default("day_visit").notNull(), // day_visit | overnight_stay
+    expectedArrival: timestamp("expected_arrival", { withTimezone: true }).notNull(),
+    expectedDeparture: timestamp("expected_departure", { withTimezone: true }),
+    actualCheckIn: timestamp("actual_check_in", { withTimezone: true }),
+    actualCheckOut: timestamp("actual_check_out", { withTimezone: true }),
+    status: varchar("status", { length: 20 }).default("pending").notNull(), // pending | approved | rejected | checked_in | checked_out
+    overnightChargePaise: paise("overnight_charge_paise").default(0).notNull(),
+    notes: text("notes"),
+    approvedByUserId: uuid("approved_by_user_id").references(() => userAccount.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (t) => ({
+    orgIdx: index("ix_visitor_pass_org_id").on(t.orgId),
+    propertyIdx: index("ix_visitor_pass_property_id").on(t.propertyId),
+    tenancyIdx: index("ix_visitor_pass_tenancy_id").on(t.tenancyId),
+  })
+);
+
+// ---------------------------------------------------------------------------
+// notification_log — WhatsApp & multi-channel notification outbox / audit ledger
+// ---------------------------------------------------------------------------
+export const notificationLog = pgTable(
+  "notification_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    eventType: varchar("event_type", { length: 50 }).notNull(),
+    recipientName: varchar("recipient_name", { length: 200 }).notNull(),
+    recipientPhone: varchar("recipient_phone", { length: 20 }).notNull(),
+    message: text("message").notNull(),
+    channel: varchar("channel", { length: 20 }).default("whatsapp").notNull(),
+    status: varchar("status", { length: 20 }).default("sent").notNull(),
+    waLink: text("wa_link"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
+    ...timestamps,
+  },
+  (t) => ({
+    orgIdx: index("ix_notification_log_org_id").on(t.orgId),
+    eventTypeIdx: index("ix_notification_log_event_type").on(t.eventType),
+    recipientPhoneIdx: index("ix_notification_log_phone").on(t.recipientPhone),
+    createdAtIdx: index("ix_notification_log_created_at").on(t.createdAt),
+  })
+);
+
 // Convenient row-type exports.
 export type Organisation = typeof organisation.$inferSelect;
 export type Agreement = typeof agreement.$inferSelect;
@@ -574,6 +764,11 @@ export type Announcement = typeof announcement.$inferSelect;
 export type AuditLog = typeof auditLog.$inferSelect;
 export type Expense = typeof expense.$inferSelect;
 export type Lead = typeof lead.$inferSelect;
+export type MealMenu = typeof mealMenu.$inferSelect;
+export type MealAttendance = typeof mealAttendance.$inferSelect;
+export type MoveOutSettlement = typeof moveOutSettlement.$inferSelect;
+export type VisitorPass = typeof visitorPass.$inferSelect;
+export type NotificationLog = typeof notificationLog.$inferSelect;
 
 export const schema = {
   organisation,
@@ -593,4 +788,9 @@ export const schema = {
   agreement,
   expense,
   lead,
+  mealMenu,
+  mealAttendance,
+  moveOutSettlement,
+  visitorPass,
+  notificationLog,
 };

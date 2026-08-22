@@ -25,7 +25,11 @@ import {
   Receipt,
   Calendar,
   AlertTriangle,
+  Camera,
+  Wallet,
 } from "lucide-react";
+import { CashQrScannerModal } from "@/components/billing/CashQrScannerModal";
+import { ManagerCashLedgerTab } from "@/components/billing/ManagerCashLedgerTab";
 
 interface InvoiceItem {
   id: string;
@@ -44,15 +48,17 @@ export default function BillingPage() {
   const { me } = useAuth();
   const qc = useQueryClient();
   const { push } = useToast();
+  const isManager = me?.role === "property_manager";
 
-  // Active view tab: 'invoices' | 'approvals' | 'ledger'
-  const [activeTab, setActiveTab] = useState<"invoices" | "approvals" | "ledger">("invoices");
+  // Active view tab: 'invoices' | 'approvals' | 'ledger' | 'cash_ledger'
+  const [activeTab, setActiveTab] = useState<"invoices" | "approvals" | "ledger" | "cash_ledger">("invoices");
 
   // Modals state
   const [sweepOpen, setSweepOpen] = useState(false);
   const [elecOpen, setElecOpen] = useState(false);
   const [cashOpen, setCashOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
 
   // Form states
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceItem | null>(null);
@@ -201,12 +207,22 @@ export default function BillingPage() {
           <h1 className="text-xl font-bold text-ink">Billing &amp; Collections</h1>
           <p className="text-xs text-ink-2">Generate invoices, track dues, verify payment claims, and manage online gateway settlements.</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => setElecOpen(true)}>
-            ⚡ Record Electricity
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => setQrScannerOpen(true)}
+            className="gap-1.5 bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100 font-bold shadow-xs"
+          >
+            <Camera className="w-3.5 h-3.5 text-amber-700" />
+            <span>Scan Cash QR</span>
           </Button>
-          <Button variant="primary" onClick={() => setSweepOpen(true)}>
-            📄 Run billing sweep
+          <Button variant="secondary" onClick={() => setElecOpen(true)} className="gap-1.5">
+            <Zap className="w-3.5 h-3.5 text-amber-500" />
+            <span>Record Electricity</span>
+          </Button>
+          <Button variant="primary" onClick={() => setSweepOpen(true)} className="gap-1.5 shadow-sm">
+            <FileText className="w-3.5 h-3.5" />
+            <span>Run Billing Sweep</span>
           </Button>
         </div>
       </div>
@@ -277,6 +293,17 @@ export default function BillingPage() {
         >
           <CreditCard className="w-3.5 h-3.5" />
           <span>Transaction Ledger ({allPayments?.length ?? 0})</span>
+        </button>
+        <button
+          onClick={() => setActiveTab("cash_ledger")}
+          className={`pb-2.5 transition-all border-b-2 flex items-center gap-1.5 ${
+            activeTab === "cash_ledger"
+              ? "border-accent text-accent"
+              : "border-transparent text-ink-3 hover:text-ink"
+          }`}
+        >
+          <Wallet className="w-3.5 h-3.5" />
+          <span>Manager Cash Ledger</span>
         </button>
       </div>
 
@@ -552,6 +579,11 @@ export default function BillingPage() {
         </div>
       )}
 
+      {/* TAB 4: MANAGER CASH-IN-HAND LEDGER */}
+      {activeTab === "cash_ledger" && (
+        <ManagerCashLedgerTab isOwner={!isManager} />
+      )}
+
       {/* Sweep Modal */}
       <Modal open={sweepOpen} onClose={() => setSweepOpen(false)} title="Trigger Billing Sweep">
         <div className="space-y-4">
@@ -755,6 +787,17 @@ export default function BillingPage() {
           </div>
         )}
       </Modal>
+
+      {/* Cash QR & 4-Digit OTP Scanner Modal */}
+      <CashQrScannerModal
+        open={qrScannerOpen}
+        onClose={() => setQrScannerOpen(false)}
+        onVerified={() => {
+          qc.invalidateQueries({ queryKey: ["invoices"] });
+          qc.invalidateQueries({ queryKey: ["payments"] });
+          qc.invalidateQueries({ queryKey: ["cash-ledger"] });
+        }}
+      />
     </div>
   );
 }

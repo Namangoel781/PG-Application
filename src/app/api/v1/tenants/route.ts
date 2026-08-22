@@ -57,6 +57,12 @@ export const GET = orgRoute("tenants:read", async ({ req, principal, tx }) => {
       agreed_rent_paise: r.tenancy?.agreedRentPaise ?? null,
       deposit_paise: r.tenancy?.depositPaise ?? null,
       magic_token: r.tenancy?.magicToken ?? null,
+      stay_type: r.tenancy?.stayType ?? "monthly",
+      daily_rate_paise: r.tenancy?.dailyRatePaise ?? 0,
+      total_days: r.tenancy?.totalDays ?? null,
+      check_in_date: r.tenancy?.checkInDate ?? r.tenancy?.joinDate ?? null,
+      check_out_date: r.tenancy?.checkOutDate ?? null,
+      includes_meals: r.tenancy?.includesMeals ?? true,
     });
   }
   return json(items);

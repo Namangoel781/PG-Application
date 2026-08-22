@@ -1,4 +1,4 @@
-/** POST /api/v1/payments/cash — staff records a cash/UPI payment (verified on entry) (payments.py). */
+/** POST /api/v1/payments/cash — staff records a cash/manual payment (verified on entry). */
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 
@@ -6,7 +6,7 @@ import { bed, invoice, payment, room, tenancy } from "@/lib/server/db/schema";
 import { loadProperty } from "@/lib/server/domain/property";
 import { todayISO } from "@/lib/server/domain/tenant";
 import { parseBody } from "@/lib/server/http/body";
-import { NotFound, json } from "@/lib/server/http/errors";
+import { NotFound, BadRequest, json } from "@/lib/server/http/errors";
 import { orgRoute } from "@/lib/server/http/handler";
 
 export const runtime = "nodejs";
@@ -23,12 +23,25 @@ export const POST = orgRoute("payments:record", async ({ req, principal, tx }) =
   const [inv] = await tx.select().from(invoice).where(eq(invoice.id, body.invoice_id)).limit(1);
   if (!inv) throw NotFound("Invoice not found");
 
+  if (inv.status === "paid") {
+    throw BadRequest("This invoice is already marked as paid.");
+  }
+
   // Managers may only collect for their assigned property.
   const [tc] = await tx.select().from(tenancy).where(eq(tenancy.id, inv.tenancyId)).limit(1);
-  const [b] = await tx.select().from(bed).where(eq(bed.id, tc.bedId)).limit(1);
-  const [r] = await tx.select().from(room).where(eq(room.id, b.roomId)).limit(1);
-  await loadProperty(tx, principal, r.propertyId);
+  if (tc?.bedId) {
+    const [b] = await tx.select().from(bed).where(eq(bed.id, tc.bedId)).limit(1);
+    if (b?.roomId) {
+      const [r] = await tx.select().from(room).where(eq(room.id, b.roomId)).limit(1);
+      if (r?.propertyId) {
+        await loadProperty(tx, principal, r.propertyId);
+      }
+    }
+  }
 
+  const now = new Date();
+
+  // 1. Insert verified cash payment
   const [p] = await tx
     .insert(payment)
     .values({
@@ -38,12 +51,21 @@ export const POST = orgRoute("payments:record", async ({ req, principal, tx }) =
       paidOn: todayISO(),
       mode: "cash",
       utr: body.utr ?? null,
-      status: "verified", // cash recorded by staff is verified on entry
+      status: "verified",
       enteredByUserId: principal.userId,
       verifiedByUserId: principal.userId,
-      verifiedAt: new Date(),
+      verifiedAt: now,
     })
     .returning();
+
+  // 2. Mark invoice as paid
+  await tx
+    .update(invoice)
+    .set({
+      status: "paid",
+      updatedAt: now,
+    })
+    .where(eq(invoice.id, inv.id));
 
   return json({ id: p.id, status: p.status, amount_paise: p.amountPaise }, 201);
 });

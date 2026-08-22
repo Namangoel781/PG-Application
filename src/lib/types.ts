@@ -153,6 +153,12 @@ export interface Tenancy {
   join_date: string;
   notice_date: string | null;
   move_out_date: string | null;
+  stay_type?: "monthly" | "short_term";
+  daily_rate_paise?: number;
+  total_days?: number | null;
+  check_in_date?: string | null;
+  check_out_date?: string | null;
+  includes_meals?: boolean;
   prorata_mode: string;
   status: "active" | "notice" | "archived";
   magic_token: string;
@@ -171,6 +177,12 @@ export interface TenantDirectoryItem {
   agreed_rent_paise: number | null;
   deposit_paise: number | null;
   magic_token: string | null;
+  stay_type?: "monthly" | "short_term";
+  daily_rate_paise?: number;
+  total_days?: number | null;
+  check_in_date?: string | null;
+  check_out_date?: string | null;
+  includes_meals?: boolean;
 }
 
 export interface PaymentTransactionItem {

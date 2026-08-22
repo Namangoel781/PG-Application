@@ -11,6 +11,7 @@ import { Field, TextInput, Select } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/Misc";
 import { useToast } from "@/components/ui/Toast";
 import { formatMoney } from "@/lib/format";
+import { BedPickerMatrix, type SelectedBedDetails } from "@/components/tenants/BedPickerMatrix";
 
 interface KYCFile {
   label: string;
@@ -22,6 +23,18 @@ export default function OnboardTenantPage() {
   const router = useRouter();
   const { push } = useToast();
 
+  // Stay Type
+  const [stayType, setStayType] = useState<"monthly" | "short_term">("monthly");
+  const [totalDays, setTotalDays] = useState<number>(3);
+  const [dailyRate, setDailyRate] = useState<string>("700");
+  const [checkInDate, setCheckInDate] = useState(new Date().toISOString().split("T")[0]);
+  const [checkOutDate, setCheckOutDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    return d.toISOString().split("T")[0];
+  });
+  const [includesMeals, setIncludesMeals] = useState<boolean>(true);
+
   // Essentials
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -30,6 +43,35 @@ export default function OnboardTenantPage() {
   const [rent, setRent] = useState("");
   const [deposit, setDeposit] = useState("");
   const [joinDate, setJoinDate] = useState(new Date().toISOString().split("T")[0]);
+
+  // Sync days when checkInDate or checkOutDate changes
+  const handleCheckInChange = (val: string) => {
+    setCheckInDate(val);
+    if (checkOutDate) {
+      const start = new Date(val).getTime();
+      const end = new Date(checkOutDate).getTime();
+      const diff = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)));
+      setTotalDays(diff);
+    }
+  };
+
+  const handleCheckOutChange = (val: string) => {
+    setCheckOutDate(val);
+    if (checkInDate) {
+      const start = new Date(checkInDate).getTime();
+      const end = new Date(val).getTime();
+      const diff = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)));
+      setTotalDays(diff);
+    }
+  };
+
+  const handleDaysChange = (days: number) => {
+    const d = Math.max(1, days);
+    setTotalDays(d);
+    const start = new Date(checkInDate || new Date());
+    start.setDate(start.getDate() + d);
+    setCheckOutDate(start.toISOString().split("T")[0]);
+  };
 
   // Optional
   const [showOptional, setShowOptional] = useState(false);
@@ -116,6 +158,18 @@ export default function OnboardTenantPage() {
     }
   };
 
+  const handleSelectBed = (details: SelectedBedDetails) => {
+    setSelectedBedId(details.bedId);
+    if (details.defaultRatePaise > 0) {
+      setRent((details.defaultRatePaise / 100).toString());
+      setDeposit(((details.defaultRatePaise * 2) / 100).toString());
+      if (stayType === "short_term" && (!dailyRate || dailyRate === "700")) {
+        const estDaily = Math.max(300, Math.round((details.defaultRatePaise / 30 / 100) * 1.25));
+        setDailyRate(estDaily.toString());
+      }
+    }
+  };
+
   const uploadDoc = async (index: number, file: File) => {
     setDocs((d) => d.map((x, i) => (i === index ? { ...x, uploading: true } : x)));
     try {
@@ -161,33 +215,48 @@ export default function OnboardTenantPage() {
         await api(`/tenants/${tenant.id}`, { method: "PATCH", body: { documents: uploadedDocs } });
       }
 
+      const isShortTerm = stayType === "short_term";
+      const totalAgreedPaise = isShortTerm
+        ? Math.round(totalDays * parseFloat(dailyRate || "0") * 100)
+        : Math.round(parseFloat(rent || "0") * 100);
+
+      const depositPaise = Math.round(parseFloat(deposit || "0") * 100);
+
       const booking = await api<{ id: string; magic_token: string }>("/tenants/bookings", {
         method: "POST",
         body: {
           tenant_id: tenant.id,
           bed_id: selectedBedId,
-          agreed_rent_paise: Math.round(parseFloat(rent) * 100),
-          deposit_paise: Math.round(parseFloat(deposit) * 100),
-          join_date: joinDate,
+          agreed_rent_paise: totalAgreedPaise,
+          deposit_paise: depositPaise,
+          join_date: isShortTerm ? checkInDate : joinDate,
+          stay_type: stayType,
+          daily_rate_paise: isShortTerm ? Math.round(parseFloat(dailyRate || "0") * 100) : 0,
+          total_days: isShortTerm ? totalDays : null,
+          check_in_date: isShortTerm ? checkInDate : null,
+          check_out_date: isShortTerm ? checkOutDate : null,
+          includes_meals: isShortTerm ? includesMeals : true,
           prorata_mode: prorataMode,
         },
       });
 
-      // Auto-generate the rent agreement for this tenancy (best-effort — never block onboarding).
-      await api(`/tenants/bookings/${booking.id}/agreement`, {
-        method: "POST",
-        body: {
-          tenant_govt_id: govtId || undefined,
-          tenant_permanent_address: permAddress || undefined,
-          special_terms: specialTerms || undefined,
-        },
-      }).catch(() => {});
+      // Auto-generate the rent agreement for monthly tenancies (best-effort).
+      if (!isShortTerm) {
+        await api(`/tenants/bookings/${booking.id}/agreement`, {
+          method: "POST",
+          body: {
+            tenant_govt_id: govtId || undefined,
+            tenant_permanent_address: permAddress || undefined,
+            special_terms: specialTerms || undefined,
+          },
+        }).catch(() => {});
+      }
 
+      setMagicLink(`${window.location.origin}/portal/${booking.magic_token}`);
+      push(isShortTerm ? "Guest onboarded for short-term stay!" : "Resident onboarded!");
       return booking;
     },
-    onSuccess: (data) => {
-      setMagicLink(`${window.location.origin}/portal/${data.magic_token}`);
-      push("Resident onboarded 🎉");
+    onSuccess: () => {
       if (leadId) {
         api(`/leads/${leadId}`, { method: "PATCH", body: { status: "onboarded" } }).catch(() => {});
       }
@@ -195,7 +264,7 @@ export default function OnboardTenantPage() {
     onError: (e: Error) => push(e.message, "error"),
   });
 
-  const canSubmit = fullName.trim() && phone.trim() && selectedBedId && rent && deposit && joinDate;
+  const canSubmit = fullName.trim() && phone.trim() && selectedBedId;
 
   // ---------- success ----------
   if (magicLink) {
@@ -205,11 +274,15 @@ export default function OnboardTenantPage() {
           <div className="text-5xl">🎉</div>
           <div>
             <h1 className="text-lg font-bold text-ink">{fullName} is onboarded!</h1>
-            <p className="mt-1 text-sm text-ink-2">Booked and assigned to their bed.</p>
+            <p className="mt-1 text-sm text-ink-2">
+              {stayType === "short_term"
+                ? `Short-term stay booked for ${totalDays} Days (${checkInDate} to ${checkOutDate}).`
+                : "Booked and assigned to their bed."}
+            </p>
           </div>
           <div className="space-y-2 rounded-lg border border-dashed border-good-text/40 bg-good-bg/10 p-4 text-left">
             <div className="caps-label text-good-text">Resident portal link</div>
-            <p className="text-xs text-ink-2">Share this passwordless link so they can pay rent, raise complaints and see notices.</p>
+            <p className="text-xs text-ink-2">Share this passwordless link so they can pay, view Wi-Fi &amp; food menu, and see gate passes.</p>
             <div className="flex gap-2">
               <input readOnly value={magicLink} className="flex-1 rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs text-ink outline-none" />
               <Button variant="secondary" onClick={() => { navigator.clipboard.writeText(magicLink); push("Link copied."); }}>
@@ -228,14 +301,49 @@ export default function OnboardTenantPage() {
 
   // ---------- form ----------
   return (
-    <div className="mx-auto max-w-lg space-y-5">
+    <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-ink">Onboard a resident</h1>
-        <p className="text-sm text-ink-2">Just the essentials — everything else can wait.</p>
+        <h1 className="text-xl font-bold text-ink">Onboard a resident or guest</h1>
+        <p className="text-sm text-ink-2">Select stay duration and choose a vacant bed from the interactive floor matrix.</p>
       </div>
 
       <Card className="space-y-5 p-6">
-        {/* Resident */}
+        {/* Stay Type Selector */}
+        <div className="flex rounded-xl bg-bg p-1 border border-line">
+          <button
+            type="button"
+            onClick={() => {
+              setStayType("monthly");
+              if (selectedBedRate != null) {
+                setRent((selectedBedRate / 100).toString());
+                setDeposit(((selectedBedRate * 2) / 100).toString());
+              }
+            }}
+            className={`flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+              stayType === "monthly"
+                ? "bg-surface text-accent shadow-xs"
+                : "text-ink-3 hover:text-ink"
+            }`}
+          >
+            <span>🏠</span> Monthly Resident
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStayType("short_term");
+              setDeposit("0");
+            }}
+            className={`flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+              stayType === "short_term"
+                ? "bg-surface text-amber-800 shadow-xs"
+                : "text-ink-3 hover:text-ink"
+            }`}
+          >
+            <span>⚡</span> Short-Term Guest (1-N Days)
+          </button>
+        </div>
+
+        {/* Resident Details */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Full name">
             <TextInput value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Arjun Malhotra" autoFocus />
@@ -245,43 +353,109 @@ export default function OnboardTenantPage() {
           </Field>
         </div>
 
-        {/* Bed */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Property">
-            <Select
-              value={selectedPropertyId}
-              onChange={(e) => { setSelectedPropertyId(e.target.value); setSelectedBedId(""); }}
-            >
-              <option value="">Choose property…</option>
-              {properties?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </Select>
-          </Field>
-          <Field label="Bed" hint={selectedPropertyId && !loadingGrid ? `${vacantCount} vacant` : undefined}>
-            {selectedPropertyId && loadingGrid ? (
-              <Skeleton className="h-10" />
-            ) : (
-              <Select value={selectedBedId} onChange={(e) => onBedChange(e.target.value)} disabled={!selectedPropertyId || vacantCount === 0}>
-                <option value="">{vacantCount === 0 && selectedPropertyId ? "No vacant beds" : "Choose bed…"}</option>
-                {[...vacantByFloor.values()].flat().map((b) => (
-                  <option key={b.bedId} value={b.bedId}>{b.label}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        </div>
+        {/* Property Selector */}
+        <Field label="Property Location">
+          <Select
+            value={selectedPropertyId}
+            onChange={(e) => {
+              setSelectedPropertyId(e.target.value);
+              setSelectedBedId("");
+            }}
+          >
+            <option value="">Choose property…</option>
+            {properties?.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.property_type})
+              </option>
+            ))}
+          </Select>
+        </Field>
 
-        {/* Money + date */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Field label="Monthly rent (₹)" hint={selectedBedRate != null ? `Default ${formatMoney(selectedBedRate)}` : undefined}>
-            <TextInput type="number" value={rent} onChange={(e) => setRent(e.target.value)} placeholder="8000" />
-          </Field>
-          <Field label="Deposit (₹)">
-            <TextInput type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="16000" />
-          </Field>
-          <Field label="Join date">
-            <TextInput type="date" value={joinDate} onChange={(e) => setJoinDate(e.target.value)} />
-          </Field>
-        </div>
+        {/* Interactive Floor & Bed Matrix */}
+        {selectedPropertyId && (
+          <BedPickerMatrix
+            propertyGrid={propertyGrid}
+            selectedBedId={selectedBedId}
+            onSelectBed={handleSelectBed}
+            loading={loadingGrid}
+          />
+        )}
+
+        {/* Short-Term Stay Fields */}
+        {stayType === "short_term" ? (
+          <div className="space-y-4 rounded-2xl bg-amber-50/60 p-4 border border-amber-200">
+            <div className="flex items-center justify-between text-xs font-bold text-amber-900">
+              <span>⚡ Short-Term Stay Calculator</span>
+              <span className="bg-amber-200/80 px-2 py-0.5 rounded-full text-[11px] font-mono">
+                {totalDays} {totalDays === 1 ? "Night" : "Nights"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Check-In Date">
+                <TextInput type="date" value={checkInDate} onChange={(e) => handleCheckInChange(e.target.value)} />
+              </Field>
+              <Field label="Check-Out Date">
+                <TextInput type="date" value={checkOutDate} onChange={(e) => handleCheckOutChange(e.target.value)} />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Rate per Night (₹)">
+                <TextInput
+                  type="number"
+                  value={dailyRate}
+                  onChange={(e) => setDailyRate(e.target.value)}
+                  placeholder="700"
+                  className="font-mono font-bold"
+                />
+              </Field>
+              <Field label="Security / Token Deposit (₹)" hint="Refundable upon checkout">
+                <TextInput
+                  type="number"
+                  value={deposit}
+                  onChange={(e) => setDeposit(e.target.value)}
+                  placeholder="0"
+                />
+              </Field>
+            </div>
+
+            {/* Live Pricing Breakdown */}
+            <div className="bg-white p-3 rounded-xl border border-amber-200 flex items-center justify-between text-xs">
+              <div className="space-y-0.5">
+                <span className="text-ink-3 text-[10px] uppercase font-bold">Total Upfront Invoice</span>
+                <div className="text-sm font-extrabold text-ink font-mono">
+                  ₹{((totalDays * (parseFloat(dailyRate) || 0)) + (parseFloat(deposit) || 0)).toLocaleString("en-IN")}
+                </div>
+                <span className="text-[10px] text-ink-3">
+                  {totalDays} days × ₹{dailyRate || 0}/day {parseFloat(deposit) > 0 ? `+ ₹${deposit} deposit` : ""}
+                </span>
+              </div>
+              <label className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-ink">
+                <input
+                  type="checkbox"
+                  checked={includesMeals}
+                  onChange={(e) => setIncludesMeals(e.target.checked)}
+                  className="rounded border-line text-accent focus:ring-accent"
+                />
+                <span>Includes Food / Mess</span>
+              </label>
+            </div>
+          </div>
+        ) : (
+          /* Monthly Long-Term Fields */
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Field label="Monthly rent (₹)" hint={selectedBedRate != null ? `Default ${formatMoney(selectedBedRate)}` : undefined}>
+              <TextInput type="number" value={rent} onChange={(e) => setRent(e.target.value)} placeholder="8000" />
+            </Field>
+            <Field label="Deposit (₹)">
+              <TextInput type="number" value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="16000" />
+            </Field>
+            <Field label="Join date">
+              <TextInput type="date" value={joinDate} onChange={(e) => setJoinDate(e.target.value)} />
+            </Field>
+          </div>
+        )}
 
         {/* Optional */}
         <button

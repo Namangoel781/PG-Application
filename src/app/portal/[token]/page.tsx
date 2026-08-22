@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/Toast";
 import { formatMoney } from "@/lib/format";
 import { PaymentGatewayModal } from "@/components/portal/PaymentGatewayModal";
 import { ReceiptModal } from "@/components/portal/ReceiptModal";
+import { CashHandshakeModal } from "@/components/portal/CashHandshakeModal";
 
 interface TenantProfile {
   tenant_id: string;
@@ -66,6 +67,7 @@ export default function TenantDashboardPage() {
   // Modals state
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
+  const [cashHandshakeOpen, setCashHandshakeOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [kycModalOpen, setKycModalOpen] = useState(false);
@@ -421,7 +423,7 @@ export default function TenantDashboardPage() {
                         <div className="text-base font-extrabold font-mono text-ink text-left sm:text-right">
                           {formatMoney(inv.amount_paise)}
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             variant="primary"
                             className="text-xs px-3 py-1.5 shadow-sm bg-accent hover:bg-accent-deep"
@@ -430,7 +432,17 @@ export default function TenantDashboardPage() {
                               setGatewayOpen(true);
                             }}
                           >
-                            ⚡ Pay via Razorpay
+                            ⚡ Pay Online
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="text-xs px-2.5 py-1.5 bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 font-semibold"
+                            onClick={() => {
+                              setSelectedInvoice(inv);
+                              setCashHandshakeOpen(true);
+                            }}
+                          >
+                            <span>💵</span> Pay via Cash
                           </Button>
                           <Button
                             variant="secondary"
@@ -863,6 +875,17 @@ export default function TenantDashboardPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Cash Handshake Dynamic QR Modal */}
+      <CashHandshakeModal
+        open={cashHandshakeOpen}
+        onClose={() => setCashHandshakeOpen(false)}
+        token={token}
+        invoice={selectedInvoice}
+        onPaymentSuccess={() => {
+          qc.invalidateQueries({ queryKey: ["portal-invoices", token] });
+        }}
+      />
     </div>
   );
 }

@@ -210,6 +210,7 @@ export const room = pgTable(
   },
   (t) => ({
     propIdx: index("ix_room_property_id").on(t.propertyId),
+    propFloorIdx: index("ix_room_prop_floor").on(t.propertyId, t.floor),
     numberUnique: uniqueIndex("uq_room_property_number").on(t.propertyId, t.number),
   }),
 );
@@ -228,6 +229,8 @@ export const bed = pgTable(
   },
   (t) => ({
     roomIdx: index("ix_bed_room_id").on(t.roomId),
+    roomStatusIdx: index("ix_bed_room_status").on(t.roomId, t.status),
+    statusIdx: index("ix_bed_status").on(t.status),
     labelUnique: uniqueIndex("uq_bed_room_label").on(t.roomId, t.label),
   }),
 );
@@ -258,6 +261,7 @@ export const tenant = pgTable(
   },
   (t) => ({
     orgIdx: index("ix_tenant_org_id").on(t.orgId),
+    orgNameIdx: index("ix_tenant_org_name").on(t.orgId, t.fullName),
     phoneIdx: index("ix_tenant_phone").on(t.phone),
   }),
 );
@@ -283,6 +287,17 @@ export const tenancy = pgTable(
     noticeDate: date("notice_date"),
     moveOutDate: date("move_out_date"),
 
+    // Short-term / Temporary 1 to N Days Stay
+    stayType: varchar("stay_type", { length: 20 })
+      .$type<"monthly" | "short_term">()
+      .default("monthly")
+      .notNull(),
+    dailyRatePaise: paise("daily_rate_paise").default(0).notNull(),
+    totalDays: integer("total_days"),
+    checkInDate: date("check_in_date"),
+    checkOutDate: date("check_out_date"),
+    includesMeals: boolean("includes_meals").default(true).notNull(),
+
     prorataMode: varchar("prorata_mode", { length: 20 })
       .$type<ProrataMode>()
       .default("actual_days")
@@ -298,7 +313,10 @@ export const tenancy = pgTable(
     orgIdx: index("ix_tenancy_org_id").on(t.orgId),
     tenantIdx: index("ix_tenancy_tenant_id").on(t.tenantId),
     bedIdx: index("ix_tenancy_bed_id").on(t.bedId),
+    bedStatusIdx: index("ix_tenancy_bed_status").on(t.bedId, t.status),
     orgStatusIdx: index("ix_tenancy_org_status").on(t.orgId, t.status),
+    orgStayTypeIdx: index("ix_tenancy_org_stay_type").on(t.orgId, t.stayType),
+    orgCheckoutIdx: index("ix_tenancy_org_checkout").on(t.orgId, t.checkOutDate),
     magicTokenUnique: uniqueIndex("uq_tenancy_magic_token").on(t.magicToken),
   }),
 );
@@ -354,6 +372,8 @@ export const invoice = pgTable(
     numberIdx: index("ix_invoice_number").on(t.number),
     tenancyPeriodIdx: index("ix_invoice_tenancy_period").on(t.tenancyId, t.periodMonth),
     orgCreatedAtIdx: index("ix_invoice_org_created_at").on(t.orgId, t.createdAt),
+    orgStatusIdx: index("ix_invoice_org_status").on(t.orgId, t.status),
+    orgDueDateIdx: index("ix_invoice_org_due_date").on(t.orgId, t.dueDate),
   }),
 );
 
@@ -390,6 +410,9 @@ export const payment = pgTable(
     orgIdx: index("ix_payment_org_id").on(t.orgId),
     invoiceIdx: index("ix_payment_invoice_id").on(t.invoiceId),
     orgCreatedAtIdx: index("ix_payment_org_created_at").on(t.orgId, t.createdAt),
+    orgModeStatusIdx: index("ix_payment_org_mode_status").on(t.orgId, t.mode, t.status),
+    enteredByModeIdx: index("ix_payment_entered_by_mode").on(t.enteredByUserId, t.mode, t.status),
+    claimedByIdx: index("ix_payment_claimed_by").on(t.claimedByTenancyId),
   }),
 );
 
@@ -428,6 +451,8 @@ export const complaint = pgTable(
     tenancyIdx: index("ix_complaint_tenancy_id").on(t.tenancyId),
     propertyIdx: index("ix_complaint_property_id").on(t.propertyId),
     orgCreatedAtIdx: index("ix_complaint_org_created_at").on(t.orgId, t.createdAt),
+    orgStatusIdx: index("ix_complaint_org_status").on(t.orgId, t.status),
+    assignedToIdx: index("ix_complaint_assigned_to").on(t.assignedToUserId, t.status),
   }),
 );
 
@@ -560,6 +585,7 @@ export const expense = pgTable(
     orgIdx: index("ix_expense_org_id").on(t.orgId),
     propertyIdx: index("ix_expense_property_id").on(t.propertyId),
     spentOnIdx: index("ix_expense_spent_on").on(t.spentOn),
+    orgCategoryIdx: index("ix_expense_org_category").on(t.orgId, t.category),
   }),
 );
 
@@ -584,6 +610,7 @@ export const lead = pgTable(
   (t) => ({
     orgIdx: index("ix_lead_org_id").on(t.orgId),
     propertyIdx: index("ix_lead_property_id").on(t.propertyId),
+    orgStatusIdx: index("ix_lead_org_status").on(t.orgId, t.status),
   }),
 );
 
@@ -717,6 +744,8 @@ export const visitorPass = pgTable(
     orgIdx: index("ix_visitor_pass_org_id").on(t.orgId),
     propertyIdx: index("ix_visitor_pass_property_id").on(t.propertyId),
     tenancyIdx: index("ix_visitor_pass_tenancy_id").on(t.tenancyId),
+    propStatusIdx: index("ix_visitor_pass_prop_status").on(t.propertyId, t.status),
+    propArrivalIdx: index("ix_visitor_pass_prop_arrival").on(t.propertyId, t.expectedArrival),
   })
 );
 
@@ -748,6 +777,70 @@ export const notificationLog = pgTable(
   })
 );
 
+// ---------------------------------------------------------------------------
+// cash_handshake — Dynamic QR code and 4-digit OTP cash verification
+// ---------------------------------------------------------------------------
+export const cashHandshake = pgTable(
+  "cash_handshake",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    tenancyId: uuid("tenancy_id")
+      .references(() => tenancy.id, { onDelete: "cascade" })
+      .notNull(),
+    invoiceId: uuid("invoice_id")
+      .references(() => invoice.id, { onDelete: "cascade" })
+      .notNull(),
+    amountPaise: paise("amount_paise").notNull(),
+    handshakeCode: varchar("handshake_code", { length: 10 }).notNull(),
+    qrToken: varchar("qr_token", { length: 120 }).notNull(),
+    status: varchar("status", { length: 20 }).default("pending").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    verifiedByUserId: uuid("verified_by_user_id").references(() => userAccount.id, {
+      onDelete: "set null",
+    }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => ({
+    orgIdx: index("ix_cash_handshake_org_id").on(t.orgId),
+    invoiceIdx: index("ix_cash_handshake_invoice_id").on(t.invoiceId),
+    qrTokenUnique: uniqueIndex("uq_cash_handshake_qr_token").on(t.qrToken),
+    codeIdx: index("ix_cash_handshake_code").on(t.handshakeCode),
+    statusIdx: index("ix_cash_handshake_status").on(t.status),
+  })
+);
+
+// ---------------------------------------------------------------------------
+// manager_cash_settlement — Physical cash handover ledger between Manager and Owner
+// ---------------------------------------------------------------------------
+export const managerCashSettlement = pgTable(
+  "manager_cash_settlement",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .references(() => organisation.id, { onDelete: "cascade" })
+      .notNull(),
+    managerUserId: uuid("manager_user_id")
+      .references(() => userAccount.id, { onDelete: "cascade" })
+      .notNull(),
+    settledByUserId: uuid("settled_by_user_id")
+      .references(() => userAccount.id, { onDelete: "cascade" })
+      .notNull(),
+    amountPaise: paise("amount_paise").notNull(),
+    notes: text("notes"),
+    settledAt: timestamp("settled_at", { withTimezone: true }).defaultNow().notNull(),
+    ...timestamps,
+  },
+  (t) => ({
+    orgIdx: index("ix_manager_cash_settlement_org_id").on(t.orgId),
+    managerIdx: index("ix_manager_cash_settlement_manager_id").on(t.managerUserId),
+    settledAtIdx: index("ix_manager_cash_settlement_settled_at").on(t.settledAt),
+  })
+);
+
 // Convenient row-type exports.
 export type Organisation = typeof organisation.$inferSelect;
 export type Agreement = typeof agreement.$inferSelect;
@@ -769,6 +862,8 @@ export type MealAttendance = typeof mealAttendance.$inferSelect;
 export type MoveOutSettlement = typeof moveOutSettlement.$inferSelect;
 export type VisitorPass = typeof visitorPass.$inferSelect;
 export type NotificationLog = typeof notificationLog.$inferSelect;
+export type CashHandshake = typeof cashHandshake.$inferSelect;
+export type ManagerCashSettlement = typeof managerCashSettlement.$inferSelect;
 
 export const schema = {
   organisation,
@@ -793,4 +888,6 @@ export const schema = {
   moveOutSettlement,
   visitorPass,
   notificationLog,
+  cashHandshake,
+  managerCashSettlement,
 };

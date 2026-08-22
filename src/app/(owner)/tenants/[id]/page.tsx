@@ -18,6 +18,7 @@ import { PoliceVerificationDocument } from "@/components/PoliceVerificationDocum
 import { openWhatsApp } from "@/lib/whatsapp";
 import { SendWhatsAppModal } from "@/components/whatsapp/SendWhatsAppModal";
 import { WhatsAppIcon } from "@/components/ui/Icons";
+import { BedPickerMatrix, type SelectedBedDetails } from "@/components/tenants/BedPickerMatrix";
 import {
   ShieldCheck,
   Edit3,
@@ -43,6 +44,10 @@ export default function TenantProfilePage() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [policeOpen, setPoliceOpen] = useState(false);
   const [cashOpen, setCashOpen] = useState(false);
+  const [extendOpen, setExtendOpen] = useState(false);
+  const [extendDays, setExtendDays] = useState("3");
+  const [extendDailyRate, setExtendDailyRate] = useState("");
+  const [extendNotes, setExtendNotes] = useState("");
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
 
   // Settlement wizard states
@@ -190,6 +195,27 @@ export default function TenantProfilePage() {
       qc.invalidateQueries({ queryKey: ["tenants"] });
       push("Profile updated successfully!");
       setEditOpen(false);
+    },
+    onError: (err: Error) => push(err.message, "error"),
+  });
+
+  // Extend Stay mutation
+  const extendMutation = useMutation({
+    mutationFn: () =>
+      api(`/tenants/${tenantId}/extend-stay`, {
+        method: "POST",
+        body: {
+          additional_days: parseInt(extendDays, 10),
+          daily_rate_paise: extendDailyRate ? Math.round(parseFloat(extendDailyRate) * 100) : undefined,
+          notes: extendNotes || undefined,
+        },
+      }),
+    onSuccess: (data: any) => {
+      qc.invalidateQueries({ queryKey: ["tenant-detail", tenantId] });
+      qc.invalidateQueries({ queryKey: ["tenants"] });
+      qc.invalidateQueries({ queryKey: ["tenant-invoices", tenantId] });
+      push(data.message || "Stay extended successfully!");
+      setExtendOpen(false);
     },
     onError: (err: Error) => push(err.message, "error"),
   });
@@ -694,18 +720,63 @@ export default function TenantProfilePage() {
                     <p className="text-sm font-semibold text-ink mt-0.5">{dirItem.bed_label}</p>
                   </div>
                 </div>
-                <div className="border-t border-line pt-2">
-                  <span className="caps-label">Monthly Rent</span>
-                  <p className="text-base font-bold font-mono text-ink mt-0.5">
-                    {dirItem.agreed_rent_paise ? formatMoney(dirItem.agreed_rent_paise) : "—"}
-                  </p>
-                </div>
-                <div>
-                  <span className="caps-label">Security Deposit</span>
-                  <p className="text-sm font-bold font-mono text-ink mt-0.5">
-                    {dirItem.deposit_paise ? formatMoney(dirItem.deposit_paise) : "—"}
-                  </p>
-                </div>
+                {dirItem.stay_type === "short_term" ? (
+                  <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-amber-900">
+                      <span>⚡ Short-Term Stay</span>
+                      <span className="bg-amber-200/80 px-2 py-0.5 rounded-full text-[10px] font-mono">
+                        {dirItem.total_days || 1} Days
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-ink-2 space-y-0.5">
+                      <div>Check-in: <strong>{dirItem.check_in_date || "—"}</strong></div>
+                      <div>Checkout: <strong>{dirItem.check_out_date || "—"}</strong></div>
+                    </div>
+                    <div className="flex justify-between border-t border-amber-200/60 pt-1.5 text-[11px]">
+                      <span className="text-ink-3">Daily Rate:</span>
+                      <span className="font-mono font-bold text-ink">
+                        {dirItem.daily_rate_paise ? formatMoney(dirItem.daily_rate_paise) : "—"}/day
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-ink-3">Includes Meals:</span>
+                      <span className="font-semibold text-emerald-800">
+                        {dirItem.includes_meals !== false ? "✓ Yes" : "✕ No"}
+                      </span>
+                    </div>
+                    {dirItem.status === "active" && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="w-full text-xs bg-amber-100/80 text-amber-900 border-amber-300 font-bold hover:bg-amber-200 mt-1"
+                        onClick={() => {
+                          setExtendDays("3");
+                          setExtendDailyRate(
+                            dirItem.daily_rate_paise ? (dirItem.daily_rate_paise / 100).toString() : ""
+                          );
+                          setExtendOpen(true);
+                        }}
+                      >
+                        + Extend Stay (+Days)
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div className="border-t border-line pt-2">
+                      <span className="caps-label">Monthly Rent</span>
+                      <p className="text-base font-bold font-mono text-ink mt-0.5">
+                        {dirItem.agreed_rent_paise ? formatMoney(dirItem.agreed_rent_paise) : "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="caps-label">Security Deposit</span>
+                      <p className="text-sm font-bold font-mono text-ink mt-0.5">
+                        {dirItem.deposit_paise ? formatMoney(dirItem.deposit_paise) : "—"}
+                      </p>
+                    </div>
+                  </>
+                )}
 
                 {dirItem.magic_token && (
                   <div className="border-t border-line pt-3 space-y-2">
@@ -1117,26 +1188,19 @@ export default function TenantProfilePage() {
 
           {selectedPropertyId && (
             <>
-              <Field label="Select Vacant Bed">
-                {loadingGrid ? (
-                  <div className="text-xs text-ink-3">Loading rooms...</div>
-                ) : (
-                  <Select value={selectedBedId} onChange={(e) => onBedChange(e.target.value)} required>
-                    <option value="">-- Choose Bed --</option>
-                    {[...vacantByFloor.entries()].map(([floor, list]) => (
-                      <optgroup key={floor} label={floor}>
-                        {list.map((b) => (
-                          <option key={b.bedId} value={b.bedId}>
-                            {b.label} ({formatMoney(b.rate)}/mo)
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </Select>
-                )}
-              </Field>
+              <BedPickerMatrix
+                propertyGrid={propertyGrid}
+                selectedBedId={selectedBedId}
+                onSelectBed={(details) => {
+                  setSelectedBedId(details.bedId);
+                  if (details.defaultRatePaise > 0) {
+                    setNewRent((details.defaultRatePaise / 100).toString());
+                  }
+                }}
+                loading={loadingGrid}
+              />
 
-              <Field label="Agreed Monthly Rent (₹)">
+              <Field label="Agreed Monthly Rent (₹)" hint="Auto-filled from chosen room default rate">
                 <TextInput
                   type="number"
                   value={newRent}
@@ -1391,6 +1455,105 @@ export default function TenantProfilePage() {
           magic_token: dirItem?.magic_token,
         }}
       />
+
+      {/* Extend Stay Modal */}
+      <Modal
+        open={extendOpen}
+        onClose={() => setExtendOpen(false)}
+        title="Extend Short-Term Stay"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            extendMutation.mutate();
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div className="p-3 bg-amber-50/70 rounded-xl border border-amber-200 space-y-1">
+            <div className="font-bold text-ink text-sm flex items-center justify-between">
+              <span>{tenant.full_name}</span>
+              <span className="text-[11px] font-mono text-amber-800 font-extrabold">
+                Rm {dirItem?.room_number || "—"}
+              </span>
+            </div>
+            <div className="text-[11px] text-ink-3">
+              Current Scheduled Checkout:{" "}
+              <strong className="text-ink">
+                {dirItem?.check_out_date
+                  ? new Date(dirItem.check_out_date).toLocaleDateString()
+                  : "—"}
+              </strong>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Additional Nights to Add" hint="e.g. 2, 3, 7 days">
+              <input
+                type="number"
+                min="1"
+                max="90"
+                value={extendDays}
+                onChange={(e) => setExtendDays(e.target.value)}
+                className="w-full rounded-lg border border-line bg-surface p-2.5 text-xs text-ink font-mono font-bold outline-none focus:border-accent"
+                required
+              />
+            </Field>
+            <Field label="Rate per Night (₹)" hint="Daily extension rate">
+              <input
+                type="number"
+                value={extendDailyRate}
+                onChange={(e) => setExtendDailyRate(e.target.value)}
+                placeholder="700"
+                className="w-full rounded-lg border border-line bg-surface p-2.5 text-xs text-ink font-mono font-bold outline-none focus:border-accent"
+                required
+              />
+            </Field>
+          </div>
+
+          {/* Extension Calculation Summary */}
+          <div className="p-3 rounded-xl bg-slate-50 border border-line flex items-center justify-between">
+            <div>
+              <span className="text-[10px] text-ink-3 uppercase font-bold">Extension Invoice Amount</span>
+              <div className="text-base font-extrabold font-mono text-emerald-700">
+                ₹{((parseInt(extendDays, 10) || 0) * (parseFloat(extendDailyRate) || 0)).toLocaleString("en-IN")}
+              </div>
+            </div>
+            <span className="text-[11px] text-ink-3 font-medium">
+              +{extendDays} days × ₹{extendDailyRate || 0}/day
+            </span>
+          </div>
+
+          <Field label="Extension Notes" hint="Optional memo for invoice and audit ledger">
+            <input
+              type="text"
+              value={extendNotes}
+              onChange={(e) => setExtendNotes(e.target.value)}
+              placeholder="e.g. Guest extended stay for project work"
+              className="w-full rounded-lg border border-line bg-surface p-2 text-xs text-ink outline-none focus:border-accent"
+            />
+          </Field>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-line">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setExtendOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              className="font-bold gap-1 shadow-sm"
+              loading={extendMutation.isPending}
+            >
+              Confirm Extension &amp; Send Bill
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

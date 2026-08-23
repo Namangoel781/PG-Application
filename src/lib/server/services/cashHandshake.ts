@@ -239,7 +239,7 @@ export async function verifyCashHandshake(
  * Computes Cash-in-Hand balances across all managers in the organization.
  */
 export async function getManagerCashLedger(tx: any, orgId: string) {
-  // 1. Fetch all managers in the org
+  // 1. Fetch all managers in the org with assigned property name
   const managers = await tx
     .select({
       id: userAccount.id,
@@ -247,8 +247,10 @@ export async function getManagerCashLedger(tx: any, orgId: string) {
       email: userAccount.email,
       phone: userAccount.phone,
       propertyId: userAccount.propertyId,
+      propertyName: property.name,
     })
     .from(userAccount)
+    .leftJoin(property, eq(userAccount.propertyId, property.id))
     .where(
       and(
         eq(userAccount.orgId, orgId),
@@ -256,17 +258,29 @@ export async function getManagerCashLedger(tx: any, orgId: string) {
       )
     );
 
-  // 2. Fetch all verified cash payments
+  // 2. Fetch all verified cash payments with tenant, room, and invoice details
   const cashPayments = await tx
     .select({
       id: payment.id,
       amountPaise: payment.amountPaise,
       paidOn: payment.paidOn,
       verifiedByUserId: payment.verifiedByUserId,
+      collectorName: userAccount.fullName,
       createdAt: payment.createdAt,
       invoiceId: payment.invoiceId,
+      invoiceNumber: invoice.number,
+      tenantName: tenant.fullName,
+      roomNumber: room.number,
+      propertyName: property.name,
     })
     .from(payment)
+    .leftJoin(userAccount, eq(payment.enteredByUserId, userAccount.id))
+    .leftJoin(invoice, eq(payment.invoiceId, invoice.id))
+    .leftJoin(tenancy, eq(invoice.tenancyId, tenancy.id))
+    .leftJoin(tenant, eq(tenancy.tenantId, tenant.id))
+    .leftJoin(bed, eq(tenancy.bedId, bed.id))
+    .leftJoin(room, eq(bed.roomId, room.id))
+    .leftJoin(property, eq(room.propertyId, property.id))
     .where(and(eq(payment.orgId, orgId), eq(payment.mode, "cash"), eq(payment.status, "verified")))
     .orderBy(desc(payment.createdAt));
 
@@ -275,12 +289,14 @@ export async function getManagerCashLedger(tx: any, orgId: string) {
     .select({
       id: managerCashSettlement.id,
       managerUserId: managerCashSettlement.managerUserId,
+      managerName: userAccount.fullName,
       settledByUserId: managerCashSettlement.settledByUserId,
       amountPaise: managerCashSettlement.amountPaise,
       notes: managerCashSettlement.notes,
       settledAt: managerCashSettlement.settledAt,
     })
     .from(managerCashSettlement)
+    .leftJoin(userAccount, eq(managerCashSettlement.managerUserId, userAccount.id))
     .where(eq(managerCashSettlement.orgId, orgId))
     .orderBy(desc(managerCashSettlement.settledAt));
 
@@ -299,20 +315,37 @@ export async function getManagerCashLedger(tx: any, orgId: string) {
       manager_name: mgr.fullName,
       email: mgr.email,
       phone: mgr.phone,
+      property_name: mgr.propertyName || null,
       total_collected_paise: collected,
       total_settled_paise: settled,
       cash_in_hand_paise: Math.max(0, collected - settled),
     };
   });
 
+  const managerIds = new Set(managers.map((m: any) => m.id));
+  let ownerDirectCollectedPaise = 0;
+  let managerTotalCollectedPaise = 0;
+
+  for (const p of cashPayments) {
+    if (p.verifiedByUserId && managerIds.has(p.verifiedByUserId)) {
+      managerTotalCollectedPaise += p.amountPaise;
+    } else {
+      ownerDirectCollectedPaise += p.amountPaise;
+    }
+  }
+
   const totalCashCollectedOrg = cashPayments.reduce((sum: number, p: any) => sum + p.amountPaise, 0);
-  const totalCashSettledOrg = settlements.reduce((sum: number, s: any) => sum + s.amountPaise, 0);
+  const managerTotalSettledPaise = settlements.reduce((sum: number, s: any) => sum + s.amountPaise, 0);
+  const managerTotalUnsettledPaise = Math.max(0, managerTotalCollectedPaise - managerTotalSettledPaise);
 
   return {
     manager_summaries: managerSummaries,
-    total_unsettled_cash_paise: Math.max(0, totalCashCollectedOrg - totalCashSettledOrg),
-    recent_settlements: settlements.slice(0, 20),
-    recent_cash_collections: cashPayments.slice(0, 20),
+    total_unsettled_cash_paise: managerTotalUnsettledPaise,
+    owner_direct_collected_paise: ownerDirectCollectedPaise,
+    total_collected_cash_paise: totalCashCollectedOrg,
+    total_settled_cash_paise: managerTotalSettledPaise,
+    recent_settlements: settlements.slice(0, 30),
+    recent_cash_collections: cashPayments.slice(0, 30),
   };
 }
 

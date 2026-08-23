@@ -50,18 +50,22 @@ export function SidePanel({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs transition-opacity" onClick={onClose}>
       <div
-        className="h-full w-full max-w-sm overflow-y-auto border-l border-line bg-surface shadow-xl"
+        className="fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-md flex-col border-l border-line bg-surface shadow-2xl animate-in slide-in-from-right duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4 shrink-0 bg-surface">
           <h2 className="text-base font-bold text-ink">{title}</h2>
-          <button onClick={onClose} className="text-ink-3 hover:text-ink" aria-label="Close">
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1 text-ink-3 hover:bg-bg hover:text-ink transition text-sm font-bold"
+            aria-label="Close"
+          >
             ✕
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="flex-1 overflow-y-auto p-5">{children}</div>
       </div>
     </div>
   );

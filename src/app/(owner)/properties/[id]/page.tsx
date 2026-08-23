@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Bed, PropertyGrid, Room } from "@/lib/types";
-import { formatMoney, paiseToRupees, rupeesToPaise } from "@/lib/format";
+import { formatDateShort, formatMoney, paiseToRupees, rupeesToPaise } from "@/lib/format";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal, SidePanel } from "@/components/ui/Modal";
@@ -15,11 +15,12 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/lib/auth";
 
-const LEGEND: { status: Bed["status"]; label: string }[] = [
-  { status: "occupied", label: "Occupied" },
-  { status: "vacant", label: "Vacant" },
-  { status: "notice", label: "On notice" },
-  { status: "blocked", label: "Blocked" },
+const LEGEND: { status: Bed["status"] | "short_term"; label: string; dotCls?: string }[] = [
+  { status: "occupied", label: "Occupied (Monthly)", dotCls: "bg-indigo-600" },
+  { status: "short_term", label: "Short Stay (Daily)", dotCls: "bg-purple-600" },
+  { status: "vacant", label: "Vacant", dotCls: "bg-emerald-500" },
+  { status: "notice", label: "On Notice", dotCls: "bg-amber-500" },
+  { status: "blocked", label: "Blocked", dotCls: "bg-slate-400" },
 ];
 
 // Order floors Ground → 1st → 2nd → 3rd … using the number in the floor name.
@@ -859,6 +860,11 @@ function BedPanel({
   const [reason, setReason] = useState("");
   const [rate, setRate] = useState(paiseToRupees(room.default_rate_paise));
 
+  const isShortTerm = bed.stay_type === "short_term";
+  const todayStr = new Date().toISOString().split("T")[0];
+  const isNoticeOverdue =
+    bed.status === "notice" && Boolean(bed.notice_date && bed.notice_date <= todayStr);
+
   const setStatus = useMutation({
     mutationFn: (payload: { status: string; blocked_reason?: string }) =>
       api(`/beds/${bed.id}/status`, { method: "PATCH", body: payload }),
@@ -867,77 +873,275 @@ function BedPanel({
   });
 
   const setRateMut = useMutation({
-    mutationFn: () => api(`/rooms/${room.id}/rate`, { method: "PATCH", body: { default_rate_paise: rupeesToPaise(Number(rate)) } }),
+    mutationFn: () =>
+      api(`/rooms/${room.id}/rate`, {
+        method: "PATCH",
+        body: { default_rate_paise: rupeesToPaise(Number(rate)) },
+      }),
     onSuccess: onChanged,
     onError: (e: Error) => push(e.message, "error"),
   });
 
   return (
     <SidePanel open onClose={onClose} title={`Bed ${bed.label}`}>
-      <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <StatusPill status={bed.status} />
-          <span className="text-sm text-ink-2">Room {room.number}</span>
+      <div className="space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <StatusPill status={bed.status} />
+            <span className="text-sm font-bold text-ink-2">
+              Room {room.number} ({room.floor})
+            </span>
+          </div>
+          <span className="text-xs font-mono font-bold text-ink">
+            {isShortTerm
+              ? `${formatMoney(bed.daily_rate_paise || bed.rent_paise || 0)}/day`
+              : `${formatMoney(bed.rent_paise || room.default_rate_paise)}/mo`}
+          </span>
         </div>
 
-        {bed.status === "occupied" && (
-          <div className="rounded-lg border border-line bg-bg p-3 text-sm text-ink-2">
-            Tenant summary, rent, dues and reminders appear here once the tenants milestone
-            lands. This bed is currently occupied.
+        {/* 1. OCCUPIED / NOTICE BED STATE WITH RESIDENT DETAILS */}
+        {(bed.status === "occupied" || bed.status === "notice") && (
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl border border-line bg-surface space-y-3.5 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <span className="caps-label text-[10px] text-ink-3">Current Resident</span>
+                <div className="flex items-center gap-1.5">
+                  {isShortTerm && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-purple-100 text-purple-900 border-purple-300">
+                      ⚡ Short Stay
+                    </span>
+                  )}
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      isNoticeOverdue
+                        ? "bg-red-100 text-red-900 border-red-300 font-extrabold"
+                        : bed.status === "notice"
+                        ? "bg-amber-100 text-amber-900 border-amber-300"
+                        : "bg-emerald-100 text-emerald-900 border-emerald-300"
+                    }`}
+                  >
+                    {isNoticeOverdue
+                      ? "⚠️ Notice Ended"
+                      : bed.status === "notice"
+                      ? "⚠️ On Notice"
+                      : "✓ Active Resident"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Resident Profile Header */}
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-11 h-11 rounded-full font-black text-base flex items-center justify-center shrink-0 ${
+                    isShortTerm
+                      ? "bg-purple-100 text-purple-700"
+                      : "bg-accent-soft text-accent-deep"
+                  }`}
+                >
+                  {(bed.tenant_name || "R").charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-ink text-sm truncate">
+                    {bed.tenant_name || "Resident"}
+                  </div>
+                  {bed.tenant_phone && (
+                    <div className="text-xs text-ink-2 font-mono mt-0.5">
+                      {bed.tenant_phone}
+                    </div>
+                  )}
+                  {bed.tenant_email && (
+                    <div className="text-[11px] text-ink-3 truncate">
+                      {bed.tenant_email}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Key Details Grid */}
+              <div className="grid grid-cols-2 gap-2.5 bg-bg p-3 rounded-xl text-xs border border-line">
+                <div>
+                  <span className="text-[10px] text-ink-3 font-semibold uppercase block">
+                    {isShortTerm ? "Daily Rate" : "Resident Rent"}
+                  </span>
+                  <span className="font-bold font-mono text-ink text-sm">
+                    {isShortTerm
+                      ? `${formatMoney(bed.daily_rate_paise || bed.rent_paise || 0)}/day`
+                      : `${formatMoney(bed.rent_paise || room.default_rate_paise)}/mo`}
+                  </span>
+                  {!isShortTerm && bed.rent_paise && bed.rent_paise !== room.default_rate_paise && (
+                    <span className="text-[10px] text-ink-3 block mt-0.5">
+                      (Room base: {formatMoney(room.default_rate_paise)}/mo)
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <span className="text-[10px] text-ink-3 font-semibold uppercase block">
+                    Stay Type
+                  </span>
+                  <span
+                    className={`font-semibold text-xs ${
+                      isShortTerm ? "text-purple-700 font-bold" : "text-ink"
+                    }`}
+                  >
+                    {isShortTerm
+                      ? `Short-Term (${bed.total_days || 1} Day${(bed.total_days || 1) > 1 ? "s" : ""})`
+                      : "Monthly Co-Living"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-ink-3 font-semibold uppercase block">
+                    Check-in Date
+                  </span>
+                  <span className="font-mono text-ink text-xs font-semibold">
+                    {formatDateShort(bed.check_in_date)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-ink-3 font-semibold uppercase block">
+                    {bed.status === "notice" ? "Notice End Date" : "Check-out Date"}
+                  </span>
+                  <span
+                    className={`font-mono text-xs font-semibold ${
+                      isNoticeOverdue ? "text-red-700 font-bold" : "text-ink"
+                    }`}
+                  >
+                    {formatDateShort(bed.check_out_date || bed.notice_date) || "Ongoing"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Notice Elapsed Banner */}
+              {isNoticeOverdue && (
+                <div className="p-3 rounded-xl bg-red-50/90 border border-red-200 text-xs text-red-900 space-y-1">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <span>⚠️ Notice period ended on {formatDateShort(bed.notice_date)}</span>
+                  </p>
+                  <p className="text-[11px] text-red-800 leading-relaxed">
+                    This bed is currently retained under Notice until checkout is finalized. Click below to complete Move-Out settlement &amp; free the bed.
+                  </p>
+                </div>
+              )}
+
+              {/* Open Resident Profile Action Button */}
+              <div className="pt-1">
+                <Link
+                  href={bed.tenant_id ? `/tenants/${bed.tenant_id}` : "/tenants"}
+                  className="block"
+                >
+                  <Button variant="primary" size="sm" className="w-full text-xs font-bold justify-center shadow-xs">
+                    {isNoticeOverdue ? "Complete Move-Out in Resident Profile →" : "View Resident Profile →"}
+                  </Button>
+                </Link>
+              </div>
+            </div>
           </div>
         )}
 
+        {/* 2. VACANT / EMPTY BED STATE */}
         {bed.status === "vacant" && (
-          <>
-            <div className="rounded-lg border border-line bg-bg p-3 text-sm">
-              <div className="caps-label">Default rate</div>
-              <div className="tabular text-base font-bold text-ink">{formatMoney(room.default_rate_paise)}</div>
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl border border-emerald-300/40 bg-emerald-50/20 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Vacant Bed · Ready for Move-In
+                </span>
+                <span className="text-xs font-mono font-bold text-ink">
+                  {formatMoney(room.default_rate_paise)} / mo
+                </span>
+              </div>
+              <p className="text-xs text-ink-2">
+                This bed is unoccupied. You can allocate a new resident or assign an incoming booking directly.
+              </p>
+              <Link href="/tenants" className="block pt-1">
+                <Button variant="primary" size="sm" className="w-full text-xs font-bold justify-center">
+                  + Allocate Resident to Bed {bed.label}
+                </Button>
+              </Link>
             </div>
-            <Button className="w-full" disabled title="Available in the tenants milestone">
-              Add tenant here (soon)
-            </Button>
+
             {canManage && (
-              <>
-                <Field label="Edit default rate (₹/month)">
+              <div className="space-y-3 pt-2 border-t border-line">
+                <h4 className="text-xs font-bold text-ink uppercase tracking-wider">Bed Settings</h4>
+                <Field label="Edit Room Default Rate (₹/month)">
                   <TextInput type="number" value={rate} onChange={(e) => setRate(Number(e.target.value))} />
                 </Field>
-                <Button variant="secondary" className="w-full" onClick={() => setRateMut.mutate()} loading={setRateMut.isPending}>
-                  Save rate
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="w-full text-xs font-bold"
+                  onClick={() => setRateMut.mutate()}
+                  loading={setRateMut.isPending}
+                >
+                  Save Default Rate
                 </Button>
-                <Field label="Block this bed (reason)">
-                  <TextInput value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Under repair" />
-                </Field>
-                <Button variant="secondary" className="w-full" onClick={() => setStatus.mutate({ status: "blocked", blocked_reason: reason })} loading={setStatus.isPending}>
-                  Block bed
-                </Button>
-              </>
-            )}
-          </>
-        )}
 
-        {bed.status === "notice" && (
-          <div className="rounded-lg border border-line bg-warn-bg p-3 text-sm text-warn-text">
-            This bed is on notice — a future vacancy. Refill workflows land with the move-out milestone.
+                <div className="pt-3 border-t border-line space-y-2">
+                  <Field label="Block Bed for Maintenance (Reason)">
+                    <TextInput
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="e.g. AC repair, deep cleaning, or painting"
+                    />
+                  </Field>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full text-xs font-bold border-amber-400 text-amber-800 hover:bg-amber-50"
+                    onClick={() => setStatus.mutate({ status: "blocked", blocked_reason: reason })}
+                    loading={setStatus.isPending}
+                  >
+                    🚫 Block Bed for Maintenance
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
+        {/* 3. BLOCKED BED STATE */}
         {bed.status === "blocked" && (
-          <>
-            <div className="rounded-lg border border-line bg-bg p-3 text-sm text-ink-2">
-              Reason: {bed.blocked_reason || "—"}
+          <div className="space-y-4">
+            <div className="p-4 rounded-xl border border-amber-300 bg-amber-50/40 space-y-2">
+              <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                🚫 Bed Blocked / Offline
+              </span>
+              <p className="text-xs text-ink-2">
+                Reason: <strong>{bed.blocked_reason || "Maintenance / Reserved"}</strong>
+              </p>
             </div>
             {canManage && (
-              <Button variant="secondary" className="w-full" onClick={() => setStatus.mutate({ status: "vacant" })} loading={setStatus.isPending}>
-                Unblock bed
+              <Button
+                variant="primary"
+                size="sm"
+                className="w-full text-xs font-bold justify-center"
+                onClick={() => setStatus.mutate({ status: "vacant" })}
+                loading={setStatus.isPending}
+              >
+                ✓ Unblock &amp; Make Bed Vacant
               </Button>
             )}
-          </>
+          </div>
         )}
       </div>
     </SidePanel>
   );
 }
 
+// Automatic next bed label generator
+function getNextBedLabel(roomNumber: string, existingBeds: Bed[]): string {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const existingLabels = new Set(existingBeds.map((b) => b.label.trim().toUpperCase()));
+
+  for (let i = 0; i < letters.length; i++) {
+    const candidate = `${roomNumber}-${letters[i]}`.toUpperCase();
+    if (!existingLabels.has(candidate)) {
+      return `${roomNumber}-${letters[i]}`;
+    }
+  }
+
+  return `${roomNumber}-${existingBeds.length + 1}`;
+}
 
 function EditRoomModal({
   propertyId,
@@ -958,7 +1162,8 @@ function EditRoomModal({
   const [hasBalcony, setHasBalcony] = useState(room.has_balcony);
   const [hasAttachedBath, setHasAttachedBath] = useState(room.has_attached_bath);
 
-  const [newBedLabel, setNewBedLabel] = useState("");
+  // Auto-calculated next bed label
+  const [newBedLabel, setNewBedLabel] = useState(() => getNextBedLabel(room.number, room.beds));
   const [renamingBedId, setRenamingBedId] = useState<string | null>(null);
   const [renameLabel, setRenameLabel] = useState("");
 
@@ -999,7 +1204,11 @@ function EditRoomModal({
       }),
     onSuccess: () => {
       push("Bed added");
-      setNewBedLabel("");
+      const nextBeds = [
+        ...room.beds,
+        { id: "temp", label: newBedLabel, status: "vacant" as const, blocked_reason: null },
+      ];
+      setNewBedLabel(getNextBedLabel(number, nextBeds));
       onDone();
     },
     onError: (e: Error) => push(e.message, "error"),
@@ -1036,7 +1245,15 @@ function EditRoomModal({
           <h3 className="text-sm font-bold text-ink border-b border-line pb-1">Room Properties</h3>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Room Number">
-              <TextInput value={number} onChange={(e) => setNumber(e.target.value)} required />
+              <TextInput
+                value={number}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNumber(val);
+                  setNewBedLabel(getNextBedLabel(val, room.beds));
+                }}
+                required
+              />
             </Field>
             <Field label="Floor">
               <TextInput value={floor} onChange={(e) => setFloor(e.target.value)} required />
@@ -1050,28 +1267,14 @@ function EditRoomModal({
               <Checkbox label="Attached bath" checked={hasAttachedBath} onChange={(e) => setHasAttachedBath(e.target.checked)} />
             </div>
           </div>
-          <div className="flex justify-between">
-            <Button
-              variant="secondary"
-              className="border-crit-text text-crit-text hover:bg-crit-bg/20"
-              onClick={() => {
-                if (confirm(`Are you sure you want to delete Room ${room.number} and all its beds?`)) {
-                  deleteRoomMut.mutate();
-                }
-              }}
-              loading={deleteRoomMut.isPending}
-            >
-              Delete Room
-            </Button>
-            <Button onClick={() => updateRoomMut.mutate()} loading={updateRoomMut.isPending}>
-              Save Room Changes
-            </Button>
-          </div>
         </div>
 
         {/* Beds Inventory */}
         <div className="space-y-4 pt-4 border-t border-line">
-          <h3 className="text-sm font-bold text-ink">Beds Inventory ({room.beds.length} beds)</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-ink">Beds Inventory ({room.beds.length} beds)</h3>
+            <span className="text-xs text-ink-3">Automatic label sequencing enabled</span>
+          </div>
 
           <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
             {room.beds.map((b) => (
@@ -1096,6 +1299,9 @@ function EditRoomModal({
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-ink">{b.label}</span>
                       <span className="text-[10px] text-ink-3 uppercase bg-surface border border-line rounded px-1">{b.status}</span>
+                      {b.tenant_name && (
+                        <span className="text-xs text-accent-deep font-semibold">({b.tenant_name})</span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <Button
@@ -1124,27 +1330,51 @@ function EditRoomModal({
             ))}
           </div>
 
-          {/* Add Bed Sub-form */}
+          {/* Add Bed Sub-form with Auto-populated Bed Name */}
           <div className="flex items-end gap-2 bg-accent-soft/20 p-3 rounded-lg border border-accent/15">
             <div className="flex-1">
-              <Field label="Add New Bed Label">
+              <Field label="Add New Bed (Auto-Named)" hint="Automatically computed next sequence letter">
                 <TextInput
                   value={newBedLabel}
                   onChange={(e) => setNewBedLabel(e.target.value)}
-                  placeholder="e.g. 503-C"
-                  className="h-9 py-1 text-xs"
+                  placeholder={`e.g. ${number}-C`}
+                  className="h-9 py-1 text-xs font-bold"
                 />
               </Field>
             </div>
             <Button
-              className="px-3 h-9 text-xs"
+              className="px-4 h-9 text-xs font-bold shadow-xs"
               onClick={() => {
-                if (!newBedLabel) return;
-                addBedMut.mutate(newBedLabel);
+                const labelToAdd = newBedLabel || getNextBedLabel(number, room.beds);
+                addBedMut.mutate(labelToAdd);
               }}
               loading={addBedMut.isPending}
             >
-              + Add Bed
+              + Add Bed ({newBedLabel || getNextBedLabel(number, room.beds)})
+            </Button>
+          </div>
+        </div>
+
+        {/* Modal Actions Footer: Delete Room (Left) & Save Room Changes (Right) */}
+        <div className="flex items-center justify-between pt-4 border-t border-line">
+          <Button
+            variant="secondary"
+            className="border-crit-text text-crit-text hover:bg-crit-bg/20 text-xs"
+            onClick={() => {
+              if (confirm(`Are you sure you want to delete Room ${room.number} and all its beds?`)) {
+                deleteRoomMut.mutate();
+              }
+            }}
+            loading={deleteRoomMut.isPending}
+          >
+            🗑 Delete Room
+          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" className="text-xs" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button className="text-xs" onClick={() => updateRoomMut.mutate()} loading={updateRoomMut.isPending}>
+              Save Room Changes
             </Button>
           </div>
         </div>

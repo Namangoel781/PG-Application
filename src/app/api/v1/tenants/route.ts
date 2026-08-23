@@ -35,16 +35,51 @@ export const GET = orgRoute("tenants:read", async ({ req, principal, tx }) => {
   const rows = await tx
     .select({ tenant, tenancy, bed, room, property })
     .from(tenant)
-    .leftJoin(tenancy, and(eq(tenancy.tenantId, tenant.id), ne(tenancy.status, "archived")))
+    .leftJoin(tenancy, eq(tenancy.tenantId, tenant.id))
     .leftJoin(bed, eq(tenancy.bedId, bed.id))
     .leftJoin(room, eq(bed.roomId, room.id))
     .leftJoin(property, eq(room.propertyId, property.id))
-    .where(and(...filters));
+    .where(and(...filters))
+    .orderBy(tenant.createdAt, tenancy.createdAt);
+
+  const tenantMap = new Map<string, (typeof rows)[0]>();
+  for (const r of rows) {
+    const existing = tenantMap.get(r.tenant.id);
+    if (!existing) {
+      tenantMap.set(r.tenant.id, r);
+    } else {
+      const existingStatus = existing.tenancy?.status;
+      const newStatus = r.tenancy?.status;
+      // If current chosen row is archived and this candidate is active/notice, prioritize active
+      if (existingStatus === "archived" || !existing.tenancy) {
+        if (newStatus === "active" || newStatus === "notice") {
+          tenantMap.set(r.tenant.id, r);
+        }
+      }
+    }
+  }
 
   const items = [];
-  for (const r of rows) {
-    const t_status = r.tenancy ? r.tenancy.status : "moved_out";
-    if (statusFilter && t_status !== statusFilter) continue;
+  for (const r of tenantMap.values()) {
+    const t_status = r.tenancy && r.tenancy.status !== "archived" ? r.tenancy.status : "moved_out";
+    const stay_type = r.tenancy?.stayType ?? "monthly";
+
+    if (statusFilter && statusFilter !== "all") {
+      if (statusFilter === "monthly") {
+        if (stay_type !== "monthly" || t_status === "moved_out") continue;
+      } else if (statusFilter === "short_term") {
+        if (stay_type !== "short_term" || t_status === "moved_out") continue;
+      } else if (statusFilter === "active") {
+        if (t_status !== "active") continue;
+      } else if (statusFilter === "notice") {
+        if (t_status !== "notice") continue;
+      } else if (statusFilter === "moved_out") {
+        if (t_status !== "moved_out") continue;
+      } else if (t_status !== statusFilter) {
+        continue;
+      }
+    }
+
     items.push({
       id: r.tenant.id,
       full_name: r.tenant.fullName,
@@ -57,11 +92,11 @@ export const GET = orgRoute("tenants:read", async ({ req, principal, tx }) => {
       agreed_rent_paise: r.tenancy?.agreedRentPaise ?? null,
       deposit_paise: r.tenancy?.depositPaise ?? null,
       magic_token: r.tenancy?.magicToken ?? null,
-      stay_type: r.tenancy?.stayType ?? "monthly",
+      stay_type: stay_type,
       daily_rate_paise: r.tenancy?.dailyRatePaise ?? 0,
       total_days: r.tenancy?.totalDays ?? null,
       check_in_date: r.tenancy?.checkInDate ?? r.tenancy?.joinDate ?? null,
-      check_out_date: r.tenancy?.checkOutDate ?? null,
+      check_out_date: r.tenancy?.moveOutDate ?? r.tenancy?.checkOutDate ?? null,
       includes_meals: r.tenancy?.includesMeals ?? true,
     });
   }

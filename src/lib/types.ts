@@ -25,7 +25,18 @@ export interface Bed {
   label: string;
   status: BedStatus;
   blocked_reason: string | null;
+  tenant_id?: string | null;
   tenant_name?: string | null;
+  tenant_phone?: string | null;
+  tenant_email?: string | null;
+  rent_paise?: number | null;
+  daily_rate_paise?: number | null;
+  total_days?: number | null;
+  check_in_date?: string | null;
+  check_out_date?: string | null;
+  notice_date?: string | null;
+  stay_type?: "monthly" | "short_term" | string | null;
+  tenancy_status?: string | null;
 }
 
 export interface Room {
@@ -190,6 +201,7 @@ export interface PaymentTransactionItem {
   invoice_id: string;
   invoice_number?: string;
   tenant_name?: string;
+  tenant_phone?: string | null;
   room_number?: string;
   property_name?: string;
   amount_paise: number;
@@ -344,6 +356,8 @@ export interface AnalyticsOverviewData {
     type: "payment" | "complaint" | "lead" | "visitor" | "notice";
     title: string;
     subtitle: string;
+    person_name?: string;
+    room_number?: string | null;
     timestamp: string;
     amount_paise?: number;
     status?: string;

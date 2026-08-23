@@ -13,7 +13,7 @@ import { Field, TextInput, Select } from "@/components/ui/Field";
 import { EmptyState, Skeleton } from "@/components/ui/Misc";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useToast } from "@/components/ui/Toast";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatDateShort } from "@/lib/format";
 import { PoliceVerificationDocument } from "@/components/PoliceVerificationDocument";
 import { openWhatsApp } from "@/lib/whatsapp";
 import { SendWhatsAppModal } from "@/components/whatsapp/SendWhatsAppModal";
@@ -284,7 +284,7 @@ export default function TenantProfilePage() {
   const { data: settlementData, isLoading: loadingSettlement, refetch: refetchSettlement } = useQuery({
     queryKey: ["tenant-settlement", tenantId],
     queryFn: () => api<any>(`/tenants/${tenantId}/settlement`),
-    enabled: checkoutOpen,
+    enabled: checkoutOpen || dirItem?.status === "moved_out",
   });
 
   // Save Settlement Draft Mutation
@@ -413,6 +413,16 @@ export default function TenantProfilePage() {
 
   return (
     <div className="space-y-6">
+      {/* Top Back Navigation Link */}
+      <div>
+        <Link
+          href="/tenants"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink transition"
+        >
+          ← Back to Residents Directory
+        </Link>
+      </div>
+
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
@@ -449,10 +459,12 @@ export default function TenantProfilePage() {
             <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
             <span>Send WhatsApp</span>
           </Button>
-          <Button variant="secondary" onClick={() => setPoliceOpen(true)} className="gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-            <span>Police Verification</span>
-          </Button>
+          {dirItem?.stay_type !== "short_term" && dirItem?.status !== "moved_out" && (
+            <Button variant="secondary" onClick={() => setPoliceOpen(true)} className="gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+              <span>Police Verification</span>
+            </Button>
+          )}
           <Button variant="secondary" onClick={() => setEditOpen(true)} className="gap-1.5">
             <Edit3 className="w-3.5 h-3.5 text-ink-3" />
             <span>Edit Profile</span>
@@ -501,7 +513,7 @@ export default function TenantProfilePage() {
               <div>
                 <span className="caps-label">Joined On</span>
                 <p className="text-sm font-semibold text-ink mt-0.5">
-                  {tenant.created_at ? new Date(tenant.created_at).toLocaleDateString("en-IN") : "—"}
+                  {tenant.created_at ? formatDateShort(tenant.created_at) : "—"}
                 </p>
               </div>
               <div>
@@ -700,26 +712,73 @@ export default function TenantProfilePage() {
           )}
         </div>
 
-        {/* Right Col: Current Tenancy Info */}
+        {/* Right Col: Current or Past Tenancy Info */}
         <div className="space-y-6">
           <Card className="p-5 space-y-4">
-            <h2 className="text-base font-bold text-ink border-b border-line pb-2">Active Booking</h2>
+            <div className="flex items-center justify-between border-b border-line pb-2">
+              <h2 className="text-base font-bold text-ink">
+                {dirItem?.status === "moved_out" ? "Past Booking & Stay Record" : "Active Booking"}
+              </h2>
+              {dirItem && <StatusPill status={dirItem.status} />}
+            </div>
+
             {dirItem ? (
               <div className="space-y-3 text-xs">
+                {dirItem.status === "moved_out" && (
+                  <div className="p-3 bg-neutral-100 rounded-xl border border-neutral-200 text-neutral-800 space-y-1">
+                    <div className="font-bold text-xs flex items-center justify-between">
+                      <span>📜 Stay Completed</span>
+                      <span className="text-[10px] font-mono bg-neutral-200 px-2 py-0.5 rounded-full font-bold">
+                        Moved Out
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-ink-3">
+                      This resident has checked out and their bed has been released to vacant.
+                    </p>
+                  </div>
+                )}
+
                 <div>
                   <span className="caps-label">Property</span>
-                  <p className="text-sm font-semibold text-ink mt-0.5">{dirItem.property_name}</p>
+                  <p className="text-sm font-semibold text-ink mt-0.5">{dirItem.property_name || "—"}</p>
                 </div>
+
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="caps-label">Room</span>
-                    <p className="text-sm font-semibold text-ink mt-0.5">{dirItem.room_number}</p>
+                    <span className="caps-label">
+                      {dirItem.status === "moved_out" ? "Previous Room" : "Room"}
+                    </span>
+                    <p className="text-sm font-semibold text-ink mt-0.5">
+                      {dirItem.room_number ? `Room ${dirItem.room_number}` : "—"}
+                    </p>
                   </div>
                   <div>
-                    <span className="caps-label">Bed</span>
-                    <p className="text-sm font-semibold text-ink mt-0.5">{dirItem.bed_label}</p>
+                    <span className="caps-label">
+                      {dirItem.status === "moved_out" ? "Previous Bed" : "Bed"}
+                    </span>
+                    <p className="text-sm font-semibold text-ink mt-0.5">
+                      {dirItem.bed_label ? `Bed ${dirItem.bed_label}` : "—"}
+                    </p>
                   </div>
                 </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="caps-label">Check-In Date</span>
+                    <p className="text-sm font-semibold text-ink mt-0.5">
+                      {dirItem.check_in_date ? formatDateShort(dirItem.check_in_date) : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="caps-label">
+                      {dirItem.status === "moved_out" ? "Move-Out Date" : "Scheduled Checkout"}
+                    </span>
+                    <p className="text-sm font-semibold text-ink mt-0.5">
+                      {dirItem.check_out_date ? formatDateShort(dirItem.check_out_date) : "—"}
+                    </p>
+                  </div>
+                </div>
+
                 {dirItem.stay_type === "short_term" ? (
                   <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-amber-900">
@@ -727,10 +786,6 @@ export default function TenantProfilePage() {
                       <span className="bg-amber-200/80 px-2 py-0.5 rounded-full text-[10px] font-mono">
                         {dirItem.total_days || 1} Days
                       </span>
-                    </div>
-                    <div className="text-[11px] text-ink-2 space-y-0.5">
-                      <div>Check-in: <strong>{dirItem.check_in_date || "—"}</strong></div>
-                      <div>Checkout: <strong>{dirItem.check_out_date || "—"}</strong></div>
                     </div>
                     <div className="flex justify-between border-t border-amber-200/60 pt-1.5 text-[11px]">
                       <span className="text-ink-3">Daily Rate:</span>
@@ -778,7 +833,50 @@ export default function TenantProfilePage() {
                   </>
                 )}
 
-                {dirItem.magic_token && (
+                {/* Final Settlement Record for moved-out residents */}
+                {dirItem.status === "moved_out" && settlementData && settlementData.status === "settled" && (
+                  <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200 text-xs space-y-1.5 mt-2">
+                    <div className="flex items-center justify-between font-bold text-emerald-900">
+                      <span>Deposit Settlement</span>
+                      <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono font-bold">
+                        Settled
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-ink-3">Net Refunded:</span>
+                      <span className="font-mono font-bold text-emerald-800">
+                        {formatMoney(settlementData.net_refund_paise)}
+                      </span>
+                    </div>
+                    {settlementData.refund_mode && (
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-ink-3">Refund Mode:</span>
+                        <span className="font-semibold text-ink uppercase">{settlementData.refund_mode}</span>
+                      </div>
+                    )}
+                    {settlementData.refund_utr && (
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-ink-3">UTR Reference:</span>
+                        <span className="font-mono text-ink-2">{settlementData.refund_utr}</span>
+                      </div>
+                    )}
+                    {settlementData.deductions_paise > 0 && (
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-ink-3">Total Deductions:</span>
+                        <span className="font-mono font-bold text-crit-text">
+                          -{formatMoney(settlementData.deductions_paise)}
+                        </span>
+                      </div>
+                    )}
+                    {settlementData.inspection_notes && (
+                      <div className="text-[11px] text-ink-3 border-t border-emerald-200/60 pt-1">
+                        <em>&ldquo;{settlementData.inspection_notes}&rdquo;</em>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {dirItem.magic_token && dirItem.status !== "moved_out" && (
                   <div className="border-t border-line pt-3 space-y-2">
                     <span className="caps-label">Tenant Portal Link</span>
                     <div className="flex flex-wrap gap-2">
@@ -818,7 +916,7 @@ export default function TenantProfilePage() {
                 )}
               </div>
             ) : (
-              <p className="text-xs text-ink-3">No active booking assigned.</p>
+              <p className="text-xs text-ink-3">No booking history assigned.</p>
             )}
           </Card>
         </div>

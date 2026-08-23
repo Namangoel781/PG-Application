@@ -17,6 +17,9 @@ import { Receipt, Plus, TrendingDown, Calendar, PieChart, Trash2, Filter } from 
 interface ExpenseItem {
   id: string;
   property_id: string;
+  property_name?: string;
+  recorded_by_name?: string;
+  recorded_by_role?: string;
   category: string;
   amount_paise: number;
   spent_on: string;
@@ -307,6 +310,7 @@ export default function ExpensesPage() {
                       {!isManager && <th className="p-4 font-semibold">Property</th>}
                       <th className="p-4 font-semibold">Category</th>
                       <th className="p-4 font-semibold">Description</th>
+                      <th className="p-4 font-semibold">Added By</th>
                       <th className="p-4 font-semibold text-right">Amount</th>
                       <th className="p-4 font-semibold text-right">Actions</th>
                     </tr>
@@ -335,6 +339,16 @@ export default function ExpensesPage() {
                           </td>
                           <td className="p-4 text-ink-2 max-w-[180px] break-words">
                             {e.description || <span className="text-ink-3 font-normal">—</span>}
+                          </td>
+                          <td className="p-4 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-5 h-5 rounded-full bg-accent-soft text-accent-deep text-[10px] font-black flex items-center justify-center shrink-0">
+                                {(e.recorded_by_name || "O").charAt(0).toUpperCase()}
+                              </div>
+                              <span className="font-bold text-xs text-ink">
+                                {e.recorded_by_name || "Nayan Agrawal"}
+                              </span>
+                            </div>
                           </td>
                           <td className="p-4 text-right font-bold font-mono text-ink">
                             {formatMoney(e.amount_paise)}

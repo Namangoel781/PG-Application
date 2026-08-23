@@ -20,6 +20,23 @@ export function paiseToRupees(paise: number): number {
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
+  const match = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    const [, y, m, d] = match;
+    const dateObj = new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
+    return dateObj.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  }
   const d = new Date(iso);
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function formatDateShort(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const match = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    const [, y, m, d] = match;
+    return `${parseInt(d, 10)}/${parseInt(m, 10)}/${y}`;
+  }
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? String(iso) : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 }

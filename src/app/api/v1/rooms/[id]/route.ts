@@ -1,8 +1,8 @@
 /** PATCH/DELETE /api/v1/rooms/[id] — update or delete a room (properties.py). */
 import { z } from "zod";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 
-import { bed, room } from "@/lib/server/db/schema";
+import { bed, room, tenancy } from "@/lib/server/db/schema";
 import { loadRoom, roomReadById } from "@/lib/server/domain/property";
 import { parseBody } from "@/lib/server/http/body";
 import { Conflict, json } from "@/lib/server/http/errors";
@@ -50,10 +50,14 @@ export const PATCH = orgRoute("rooms:update", async ({ req, params, principal, t
 
 export const DELETE = orgRoute("rooms:delete", async ({ params, principal, tx }) => {
   const { room: r, beds } = await loadRoom(tx, principal, params.id);
-  if (beds.some((b) => b.status === "occupied" || b.status === "notice")) {
-    throw Conflict("Cannot delete a room containing active or notice tenancies.");
+
+  const bedIds = beds.map((b) => b.id);
+  if (bedIds.length > 0) {
+    // Delete any linked tenancies so beds can be cleanly deleted
+    await tx.delete(tenancy).where(inArray(tenancy.bedId, bedIds));
+    await tx.delete(bed).where(inArray(bed.id, bedIds));
   }
-  await tx.delete(bed).where(eq(bed.roomId, r.id));
+
   await tx.delete(room).where(eq(room.id, r.id));
   await recordAudit(tx, principal, "room.delete", "room", r.id);
   return json(undefined, 204);

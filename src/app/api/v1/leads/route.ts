@@ -18,16 +18,29 @@ const LeadCreate = z.object({
   property_id: z.string().uuid(),
   full_name: z.string().min(1).max(200),
   phone: z.string().min(1).max(20),
-  email: z.string().email().max(255).nullish(),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .max(255)
+    .optional()
+    .nullable()
+    .or(z.literal(""))
+    .transform((v) => (v && v.trim() ? v.trim() : null)),
   source: z.string().max(50).optional(),
   status: z.string().max(30).optional(),
+  temperature: z.enum(["hot", "warm", "cold"]).optional(),
   notes: z.string().nullish(),
+  remarks: z.string().nullish(),
+  last_contacted_at: z.string().nullish(),
+  last_contacted_by_name: z.string().nullish(),
 });
 
 export const GET = orgRoute("leads:read", async ({ req, principal, tx }) => {
   const url = new URL(req.url);
   const search = url.searchParams.get("search")?.trim() || null;
   const statusFilter = url.searchParams.get("status")?.trim() || null;
+  const tempFilter = url.searchParams.get("temperature")?.trim() || null;
   let propertyId = url.searchParams.get("property_id") || null;
 
   if (isManager(principal)) {
@@ -43,6 +56,9 @@ export const GET = orgRoute("leads:read", async ({ req, principal, tx }) => {
   }
   if (statusFilter && statusFilter !== "all") {
     filters.push(eq(lead.status, statusFilter));
+  }
+  if (tempFilter && tempFilter !== "all") {
+    filters.push(eq(lead.temperature, tempFilter));
   }
   if (search) {
     filters.push(or(ilike(lead.fullName, `%${search}%`), ilike(lead.phone, `%${search}%`))!);
@@ -67,7 +83,11 @@ export const GET = orgRoute("leads:read", async ({ req, principal, tx }) => {
     email: item.lead.email,
     source: item.lead.source,
     status: item.lead.status,
+    temperature: item.lead.temperature,
     notes: item.lead.notes,
+    remarks: item.lead.remarks,
+    last_contacted_at: item.lead.lastContactedAt,
+    last_contacted_by_name: item.lead.lastContactedByName,
     created_at: item.lead.createdAt,
     updated_at: item.lead.updatedAt,
   }));
@@ -96,7 +116,12 @@ export const POST = orgRoute("leads:create", async ({ req, principal, tx }) => {
       email: body.email || null,
       source: body.source || "other",
       status: body.status || "new",
+      temperature: body.temperature || "warm",
       notes: body.notes || null,
+      remarks: body.remarks || null,
+      lastContactedAt: body.last_contacted_at ? new Date(body.last_contacted_at) : null,
+      lastContactedByName: body.last_contacted_by_name || null,
+      lastContactedByUserId: principal.userId,
     })
     .returning();
 
@@ -106,6 +131,7 @@ export const POST = orgRoute("leads:create", async ({ req, principal, tx }) => {
     phone: body.phone,
     source: body.source || "other",
     status: body.status || "new",
+    temperature: l.temperature,
   });
 
   return json({
@@ -116,7 +142,11 @@ export const POST = orgRoute("leads:create", async ({ req, principal, tx }) => {
     email: l.email,
     source: l.source,
     status: l.status,
+    temperature: l.temperature,
     notes: l.notes,
+    remarks: l.remarks,
+    last_contacted_at: l.lastContactedAt,
+    last_contacted_by_name: l.lastContactedByName,
     created_at: l.createdAt,
     updated_at: l.updatedAt,
   });

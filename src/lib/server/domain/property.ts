@@ -25,15 +25,41 @@ export const toPropertyRead = (p: Property) => ({
   has_visitors: p.hasVisitors,
 });
 
-export const bedOut = (b: Bed, tenantName?: string | null) => ({
+export interface ActiveTenantInfo {
+  tenantId: string;
+  tenantName: string;
+  tenantPhone?: string | null;
+  tenantEmail?: string | null;
+  rentPaise?: number | null;
+  dailyRatePaise?: number | null;
+  totalDays?: number | null;
+  checkInDate?: string | null;
+  checkOutDate?: string | null;
+  noticeDate?: string | null;
+  stayType?: string | null;
+  status?: string | null;
+}
+
+export const bedOut = (b: Bed, tenantInfo?: ActiveTenantInfo | null) => ({
   id: b.id,
   label: b.label,
   status: b.status,
   blocked_reason: b.blockedReason,
-  tenant_name: tenantName || null,
+  tenant_id: tenantInfo?.tenantId || null,
+  tenant_name: tenantInfo?.tenantName || null,
+  tenant_phone: tenantInfo?.tenantPhone || null,
+  tenant_email: tenantInfo?.tenantEmail || null,
+  rent_paise: tenantInfo?.rentPaise || null,
+  daily_rate_paise: tenantInfo?.dailyRatePaise || null,
+  total_days: tenantInfo?.totalDays || null,
+  check_in_date: tenantInfo?.checkInDate || null,
+  check_out_date: tenantInfo?.checkOutDate || null,
+  notice_date: tenantInfo?.noticeDate || null,
+  stay_type: tenantInfo?.stayType || (tenantInfo?.dailyRatePaise ? "short_term" : "monthly"),
+  tenancy_status: tenantInfo?.status || null,
 });
 
-export const roomOut = (r: Room, beds: Bed[], tenantNamesByBedId?: Map<string, string>) => ({
+export const roomOut = (r: Room, beds: Bed[], tenantInfoByBedId?: Map<string, ActiveTenantInfo>) => ({
   id: r.id,
   number: r.number,
   floor: r.floor,
@@ -44,7 +70,7 @@ export const roomOut = (r: Room, beds: Bed[], tenantNamesByBedId?: Map<string, s
   default_rate_paise: r.defaultRatePaise,
   beds: [...beds]
     .sort((a, b) => a.label.localeCompare(b.label))
-    .map((b) => bedOut(b, tenantNamesByBedId?.get(b.id))),
+    .map((b) => bedOut(b, tenantInfoByBedId?.get(b.id))),
 });
 
 /** Load a property in the caller's org (RLS: other-org id -> not found) + property-scope guard. */
@@ -105,7 +131,19 @@ export async function buildGrid(tx: Tx, prop: Property) {
     ? await tx
         .select({
           bedId: tenancy.bedId,
+          tenantId: tenant.id,
           tenantName: tenant.fullName,
+          tenantPhone: tenant.phone,
+          rentPaise: tenancy.agreedRentPaise,
+          dailyRatePaise: tenancy.dailyRatePaise,
+          totalDays: tenancy.totalDays,
+          joinDate: tenancy.joinDate,
+          checkInDate: tenancy.checkInDate,
+          checkOutDate: tenancy.checkOutDate,
+          noticeDate: tenancy.noticeDate,
+          moveOutDate: tenancy.moveOutDate,
+          stayType: tenancy.stayType,
+          status: tenancy.status,
         })
         .from(tenancy)
         .innerJoin(tenant, eq(tenancy.tenantId, tenant.id))
@@ -117,9 +155,23 @@ export async function buildGrid(tx: Tx, prop: Property) {
         )
     : [];
 
-  const tenantNamesByBedId = new Map<string, string>();
+  const tenantInfoByBedId = new Map<string, ActiveTenantInfo>();
   for (const t of tenanciesWithTenants) {
-    tenantNamesByBedId.set(t.bedId, t.tenantName);
+    if (t.bedId) {
+      tenantInfoByBedId.set(t.bedId, {
+        tenantId: t.tenantId,
+        tenantName: t.tenantName,
+        tenantPhone: t.tenantPhone,
+        rentPaise: t.rentPaise,
+        dailyRatePaise: t.dailyRatePaise,
+        totalDays: t.totalDays,
+        checkInDate: t.checkInDate || t.joinDate || null,
+        checkOutDate: t.checkOutDate || t.moveOutDate || t.noticeDate || null,
+        noticeDate: t.noticeDate || null,
+        stayType: t.stayType || (t.dailyRatePaise ? "short_term" : "monthly"),
+        status: t.status,
+      });
+    }
   }
 
   const bedsByRoom = new Map<string, Bed[]>();
@@ -137,7 +189,7 @@ export async function buildGrid(tx: Tx, prop: Property) {
 
   const roomsOut = [...rooms]
     .sort((a, b) => a.floor.localeCompare(b.floor) || a.number.localeCompare(b.number))
-    .map((r) => roomOut(r, bedsByRoom.get(r.id) ?? [], tenantNamesByBedId));
+    .map((r) => roomOut(r, bedsByRoom.get(r.id) ?? [], tenantInfoByBedId));
 
   return { ...toPropertyRead(prop), rooms: roomsOut, counts };
 }

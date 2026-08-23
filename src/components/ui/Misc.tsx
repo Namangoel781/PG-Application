@@ -110,15 +110,40 @@ const bedTileCls: Record<BedStatus, string> = {
 
 export function BedTile({ bed, onClick }: { bed: Bed; onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void }) {
   const shortLabel = bed.label.split("-").pop();
+  const isShortTerm = (bed.status === "occupied" || bed.status === "notice") && bed.stay_type === "short_term";
+
+  let cls = bedTileCls[bed.status];
+  if (isShortTerm) {
+    cls =
+      "bg-gradient-to-br from-purple-600 via-fuchsia-600 to-indigo-700 text-white border-purple-400 shadow-sm shadow-purple-200/50 hover:brightness-110";
+  }
+
   return (
     <button
       type="button"
       onClick={onClick}
-      title={`${bed.label} · ${bed.status}${bed.tenant_name ? ` · Tenant: ${bed.tenant_name}` : ""}`}
-      className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 shrink-0 ${bedTileCls[bed.status]}`}
-      style={bed.status === "blocked" ? { backgroundImage: "repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(0,0,0,0.06) 4px, rgba(0,0,0,0.06) 8px)" } : undefined}
+      title={`${bed.label} · ${isShortTerm ? "⚡ Short-Term Guest" : bed.status}${
+        bed.tenant_name ? ` · Resident: ${bed.tenant_name}` : ""
+      }`}
+      className={`relative flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 shrink-0 ${cls}`}
+      style={
+        bed.status === "blocked"
+          ? {
+              backgroundImage:
+                "repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(0,0,0,0.06) 4px, rgba(0,0,0,0.06) 8px)",
+            }
+          : undefined
+      }
     >
       {shortLabel}
+      {isShortTerm && (
+        <span
+          className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-400 text-[8px] font-black text-amber-950 shadow-2xs"
+          title="Short-term daily stay"
+        >
+          ⚡
+        </span>
+      )}
     </button>
   );
 }

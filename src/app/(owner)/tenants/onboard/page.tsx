@@ -73,8 +73,15 @@ export default function OnboardTenantPage() {
     setCheckOutDate(start.toISOString().split("T")[0]);
   };
 
-  // Optional
-  const [showOptional, setShowOptional] = useState(false);
+  // Other Details
+  const [showOtherDetails, setShowOtherDetails] = useState(false);
+  const [lockInMonths, setLockInMonths] = useState("3");
+  const [noticePeriodDays, setNoticePeriodDays] = useState("30");
+  const [depositRefundDays, setDepositRefundDays] = useState("30");
+  const [electricityType, setElectricityType] = useState("separate");
+  const [electricityRate, setElectricityRate] = useState("10");
+  const [electricityFixed, setElectricityFixed] = useState("500");
+
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [parentName, setParentName] = useState("");
@@ -247,6 +254,12 @@ export default function OnboardTenantPage() {
           body: {
             tenant_govt_id: govtId || undefined,
             tenant_permanent_address: permAddress || undefined,
+            lock_in_months: lockInMonths ? parseInt(lockInMonths, 10) : undefined,
+            notice_period_days: noticePeriodDays ? parseInt(noticePeriodDays, 10) : undefined,
+            deposit_refund_days: depositRefundDays ? parseInt(depositRefundDays, 10) : undefined,
+            electricity_type: electricityType,
+            electricity_rate_per_unit: electricityType === "submeter" ? parseFloat(electricityRate || "10") : undefined,
+            electricity_fixed_amount: electricityType === "fixed" ? parseFloat(electricityFixed || "500") : undefined,
             special_terms: specialTerms || undefined,
           },
         }).catch(() => {});
@@ -457,76 +470,182 @@ export default function OnboardTenantPage() {
           </div>
         )}
 
-        {/* Optional */}
+        {/* Other Details */}
         <button
           type="button"
-          onClick={() => setShowOptional((v) => !v)}
-          className="flex w-full items-center justify-between border-t border-line pt-4 text-sm font-semibold text-ink-2 hover:text-ink"
+          onClick={() => setShowOtherDetails((v) => !v)}
+          className="flex w-full items-center justify-between border-t border-line pt-4 text-sm font-semibold text-ink-2 hover:text-ink cursor-pointer"
         >
-          <span>Emergency contacts &amp; documents (optional)</span>
-          <span className="text-ink-3">{showOptional ? "▲" : "▼"}</span>
+          <div className="flex items-center gap-2">
+            <span>Other Details</span>
+            <span className="text-[11px] text-ink-3 font-normal">
+              {stayType === "short_term"
+                ? "(Emergency contacts & Guest ID verification)"
+                : "(Lock-in, Notice, Electricity, Emergency contacts, KYC & Agreement terms)"}
+            </span>
+          </div>
+          <span className="text-ink-3">{showOtherDetails ? "▲" : "▼"}</span>
         </button>
 
-        {showOptional && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Emergency contact name">
-                <TextInput value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} placeholder="Name" />
-              </Field>
-              <Field label="Emergency phone">
-                <TextInput value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} placeholder="Phone" />
-              </Field>
-              <Field label="Guardian name">
-                <TextInput value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="Guardian" />
-              </Field>
-              <Field label="Guardian phone">
-                <TextInput value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} placeholder="Phone" />
-              </Field>
-            </div>
-            <Field label="Prorata billing (first month)">
-              <Select value={prorataMode} onChange={(e) => setProrataMode(e.target.value)}>
-                <option value="actual_days">Actual days in month</option>
-                <option value="thirty_day">Fixed 30-day division</option>
-              </Select>
-            </Field>
+        {showOtherDetails && (
+          <div className="space-y-4 pt-1">
+            {/* Custom Tenancy & Agreement Overrides — only for monthly residents */}
+            {stayType !== "short_term" && (
+              <div className="space-y-3 rounded-xl border border-line bg-bg/40 p-3.5">
+                <div>
+                  <span className="caps-label text-xs">Tenancy Terms &amp; Policies</span>
+                  <p className="text-[11px] text-ink-3">
+                    These terms supersede default property rules and will be reflected in the rent agreement.
+                  </p>
+                </div>
 
-            <div className="space-y-3 rounded-lg border border-line bg-bg/30 p-3">
-              <span className="caps-label">For the rent agreement</span>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Tenant Govt ID (Aadhaar/PAN)">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Field label="Lock-in Period (Months)">
+                    <TextInput
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={lockInMonths}
+                      onChange={(e) => setLockInMonths(e.target.value)}
+                      placeholder="3"
+                    />
+                  </Field>
+                  <Field label="Notice Period (Days)">
+                    <TextInput
+                      type="number"
+                      min={0}
+                      max={365}
+                      value={noticePeriodDays}
+                      onChange={(e) => setNoticePeriodDays(e.target.value)}
+                      placeholder="30"
+                    />
+                  </Field>
+                  <Field label="Deposit Refund Period (Days)">
+                    <TextInput
+                      type="number"
+                      min={0}
+                      max={180}
+                      value={depositRefundDays}
+                      onChange={(e) => setDepositRefundDays(e.target.value)}
+                      placeholder="30"
+                    />
+                  </Field>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1 border-t border-line/60">
+                  <Field label="Electricity Billing Type">
+                    <Select value={electricityType} onChange={(e) => setElectricityType(e.target.value)}>
+                      <option value="separate">Billed separately based on actual consumption</option>
+                      <option value="included">Included in monthly rent</option>
+                      <option value="submeter">Sub-meter reading (₹ per unit)</option>
+                      <option value="fixed">Fixed monthly electricity fee</option>
+                    </Select>
+                  </Field>
+
+                  {electricityType === "submeter" && (
+                    <Field label="Electricity Rate (₹ / Unit)">
+                      <TextInput
+                        type="number"
+                        min={0}
+                        step="0.5"
+                        value={electricityRate}
+                        onChange={(e) => setElectricityRate(e.target.value)}
+                        placeholder="10"
+                      />
+                    </Field>
+                  )}
+
+                  {electricityType === "fixed" && (
+                    <Field label="Fixed Electricity Amount (₹ / Month)">
+                      <TextInput
+                        type="number"
+                        min={0}
+                        value={electricityFixed}
+                        onChange={(e) => setElectricityFixed(e.target.value)}
+                        placeholder="500"
+                      />
+                    </Field>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Emergency & Guardian Contacts */}
+            <div className="space-y-3 rounded-xl border border-line bg-bg/40 p-3.5">
+              <span className="caps-label text-xs">Emergency &amp; Guardian Contacts</span>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Emergency contact name">
+                  <TextInput value={emergencyName} onChange={(e) => setEmergencyName(e.target.value)} placeholder="Name" />
+                </Field>
+                <Field label="Emergency phone">
+                  <TextInput value={emergencyPhone} onChange={(e) => setEmergencyPhone(e.target.value)} placeholder="Phone" />
+                </Field>
+                <Field label="Guardian name">
+                  <TextInput value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="Guardian" />
+                </Field>
+                <Field label="Guardian phone">
+                  <TextInput value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} placeholder="Phone" />
+                </Field>
+              </div>
+            </div>
+
+            {/* Identification & Additional Details */}
+            <div className="space-y-3 rounded-xl border border-line bg-bg/40 p-3.5">
+              <span className="caps-label text-xs">
+                {stayType === "short_term" ? "Guest Identification & Details" : "Rent Agreement & Verification Details"}
+              </span>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Tenant Govt ID (Aadhaar / Passport / Voter ID)">
                   <TextInput value={govtId} onChange={(e) => setGovtId(e.target.value)} placeholder="e.g. XXXX-XXXX-1234" />
                 </Field>
                 <Field label="Permanent address">
                   <TextInput value={permAddress} onChange={(e) => setPermAddress(e.target.value)} placeholder="Home town address" />
                 </Field>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Special terms for this tenant" hint="e.g. owner will provide a fridge; one two-wheeler parking">
-                  <TextInput value={specialTerms} onChange={(e) => setSpecialTerms(e.target.value)} placeholder="Optional" />
-                </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Workplace / College / Employer">
                   <TextInput value={workplace} onChange={(e) => setWorkplace(e.target.value)} placeholder="e.g. Infosys / MIT University" />
                 </Field>
+                {stayType !== "short_term" && (
+                  <Field label="Prorata billing (first month)">
+                    <Select value={prorataMode} onChange={(e) => setProrataMode(e.target.value)}>
+                      <option value="actual_days">Actual days in month</option>
+                      <option value="thirty_day">Fixed 30-day division</option>
+                    </Select>
+                  </Field>
+                )}
               </div>
+              {stayType !== "short_term" && (
+                <Field label="Special terms for this tenant" hint="e.g. owner will provide a study desk; one two-wheeler parking">
+                  <TextInput value={specialTerms} onChange={(e) => setSpecialTerms(e.target.value)} placeholder="Optional special terms" />
+                </Field>
+              )}
             </div>
+
+            {/* KYC Uploads */}
             <div className="space-y-2">
-              <span className="caps-label">KYC documents</span>
-              {docs.map((doc, idx) => (
-                <div key={idx} className="flex items-center gap-3 rounded-lg border border-line bg-bg/30 px-3 py-2">
-                  <span className="flex-1 text-xs font-semibold text-ink">{doc.label}</span>
-                  {doc.url ? (
-                    <span className="text-xs text-good-text">✓ Uploaded</span>
-                  ) : doc.uploading ? (
-                    <span className="text-xs text-ink-3">Uploading…</span>
-                  ) : (
-                    <input
-                      type="file"
-                      onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadDoc(idx, f); }}
-                      className="max-w-[180px] text-xs text-ink-2 file:mr-2 file:rounded file:border-0 file:bg-neutral-bg file:px-2 file:py-1 file:text-xs file:font-semibold file:text-ink"
-                    />
-                  )}
-                </div>
-              ))}
+              <span className="caps-label text-xs">KYC Documents</span>
+              {docs
+                .filter((doc) => stayType !== "short_term" || doc.label !== "Rent Agreement")
+                .map((doc, idx) => (
+                  <div key={idx} className="flex items-center gap-3 rounded-lg border border-line bg-bg/30 px-3 py-2">
+                    <span className="flex-1 text-xs font-semibold text-ink">{doc.label}</span>
+                    {doc.url ? (
+                      <span className="text-xs text-good-text font-semibold">✓ Uploaded</span>
+                    ) : doc.uploading ? (
+                      <span className="text-xs text-ink-3">Uploading…</span>
+                    ) : (
+                      <input
+                        type="file"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) uploadDoc(idx, f);
+                        }}
+                        className="max-w-[180px] text-xs text-ink-2 file:mr-2 file:rounded file:border-0 file:bg-neutral-bg file:px-2 file:py-1 file:text-xs file:font-semibold file:text-ink cursor-pointer"
+                      />
+                    )}
+                  </div>
+                ))}
             </div>
           </div>
         )}

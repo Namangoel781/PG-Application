@@ -25,6 +25,7 @@ export const GET = orgRoute("payments:record", async ({ req, principal, tx }) =>
       propertyName: property.name,
       roomNumber: room.number,
       tenantName: tenant.fullName,
+      tenantPhone: tenant.phone,
     })
     .from(payment)
     .innerJoin(invoice, eq(payment.invoiceId, invoice.id))
@@ -36,13 +37,28 @@ export const GET = orgRoute("payments:record", async ({ req, principal, tx }) =>
     .where(and(...filters))
     .orderBy(desc(payment.createdAt));
 
+  // De-duplicate records by payment.id and invoice.id to prevent duplicate rows
+  const seenPaymentIds = new Set<string>();
+  const seenInvoiceIds = new Set<string>();
+
   const out = rows
-    .filter((r) => !(isManager(principal) && principal.propertyId !== r.propId))
+    .filter((r) => {
+      if (seenPaymentIds.has(r.p.id)) return false;
+      seenPaymentIds.add(r.p.id);
+
+      if (r.p.invoiceId) {
+        if (seenInvoiceIds.has(r.p.invoiceId)) return false;
+        seenInvoiceIds.add(r.p.invoiceId);
+      }
+
+      return !(isManager(principal) && principal.propertyId !== r.propId);
+    })
     .map((r) => ({
       id: r.p.id,
       invoice_id: r.p.invoiceId,
       invoice_number: r.invoiceNumber,
       tenant_name: r.tenantName ?? "Resident",
+      tenant_phone: r.tenantPhone ?? null,
       room_number: r.roomNumber ?? "—",
       property_name: r.propertyName ?? "PG Property",
       amount_paise: r.p.amountPaise,

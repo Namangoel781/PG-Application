@@ -1,7 +1,7 @@
 /** GET /api/v1/invoices — list invoices with tenant/room/property labels (invoices.py::list_invoices). */
 import { and, desc, eq } from "drizzle-orm";
 
-import { bed, invoice, property, room, tenancy, tenant } from "@/lib/server/db/schema";
+import { bed, invoice, payment, property, room, tenancy, tenant, userAccount } from "@/lib/server/db/schema";
 import { invoiceOut } from "@/lib/server/domain/invoice";
 import { json } from "@/lib/server/http/errors";
 import { orgRoute } from "@/lib/server/http/handler";
@@ -24,6 +24,7 @@ export const GET = orgRoute("invoices:read", async ({ req, principal, tx }) => {
     .select({
       inv: invoice,
       tenantName: tenant.fullName,
+      tenantPhone: tenant.phone,
       roomNumber: room.number,
       propertyName: property.name,
       propId: room.propertyId,
@@ -37,8 +38,55 @@ export const GET = orgRoute("invoices:read", async ({ req, principal, tx }) => {
     .where(and(...filters))
     .orderBy(desc(invoice.createdAt));
 
+  // Map latest verified payment for each invoice
+  const paymentMap = new Map<
+    string,
+    { mode: string; paidOn: string | null; collectedByName: string | null }
+  >();
+  if (rows.length > 0) {
+    const verifiedPayments = await tx
+      .select({
+        invoiceId: payment.invoiceId,
+        mode: payment.mode,
+        paidOn: payment.paidOn,
+        collectorName: userAccount.fullName,
+      })
+      .from(payment)
+      .leftJoin(userAccount, eq(payment.enteredByUserId, userAccount.id))
+      .where(and(eq(payment.orgId, principal.orgId!), eq(payment.status, "verified")))
+      .orderBy(desc(payment.createdAt));
+
+    for (const p of verifiedPayments) {
+      if (p.invoiceId && !paymentMap.has(p.invoiceId)) {
+        paymentMap.set(p.invoiceId, {
+          mode: p.mode,
+          paidOn: p.paidOn,
+          collectedByName: p.collectorName ?? null,
+        });
+      }
+    }
+  }
+
+  // De-duplicate rows by invoice.id to guarantee 1 row per invoice
+  const seenInvoiceIds = new Set<string>();
   const out = rows
-    .filter((r) => !(isManager(principal) && principal.propertyId !== r.propId))
-    .map((r) => invoiceOut(r.inv, r.tenantName, r.roomNumber, r.propertyName));
+    .filter((r) => {
+      if (seenInvoiceIds.has(r.inv.id)) return false;
+      seenInvoiceIds.add(r.inv.id);
+      return !(isManager(principal) && principal.propertyId !== r.propId);
+    })
+    .map((r) => {
+      const pInfo = paymentMap.get(r.inv.id);
+      return invoiceOut(
+        r.inv,
+        r.tenantName,
+        r.roomNumber,
+        r.propertyName,
+        r.tenantPhone,
+        pInfo?.mode ?? null,
+        pInfo?.paidOn ?? null,
+        pInfo?.collectedByName ?? null
+      );
+    });
   return json(out);
 });

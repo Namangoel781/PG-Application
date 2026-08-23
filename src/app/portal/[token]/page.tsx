@@ -66,7 +66,6 @@ export default function TenantDashboardPage() {
 
   // Modals state
   const [gatewayOpen, setGatewayOpen] = useState(false);
-  const [claimOpen, setClaimOpen] = useState(false);
   const [cashHandshakeOpen, setCashHandshakeOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
@@ -74,7 +73,6 @@ export default function TenantDashboardPage() {
   const [docModalOpen, setDocModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceItem | null>(null);
   const [activeReceiptPaymentId, setActiveReceiptPaymentId] = useState<string | null>(null);
-  const [utr, setUtr] = useState("");
 
   // Photo upload state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -119,26 +117,7 @@ export default function TenantDashboardPage() {
     queryFn: () => api<PaymentItem[]>(`/portal/${token}/payments`),
   });
 
-  // Submit offline payment claim mutation
-  const claimMutation = useMutation({
-    mutationFn: () =>
-      api(`/portal/${token}/pay`, {
-        method: "POST",
-        body: {
-          invoice_id: selectedInvoice?.id,
-          utr: utr || null,
-        },
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["portal-invoices", token] });
-      qc.invalidateQueries({ queryKey: ["portal-payments", token] });
-      push("Payment claim submitted successfully! Awaiting manager verification.");
-      setClaimOpen(false);
-      setUtr("");
-      setSelectedInvoice(null);
-    },
-    onError: (err: Error) => push(err.message, "error"),
-  });
+
 
   // Upload photo mutation
   const uploadPhotoMutation = useMutation({
@@ -444,16 +423,6 @@ export default function TenantDashboardPage() {
                           >
                             <span>💵</span> Pay via Cash
                           </Button>
-                          <Button
-                            variant="secondary"
-                            className="text-xs px-2.5 py-1.5"
-                            onClick={() => {
-                              setSelectedInvoice(inv);
-                              setClaimOpen(true);
-                            }}
-                          >
-                            Claim Transfer
-                          </Button>
                         </div>
                       </div>
                     </div>
@@ -581,53 +550,7 @@ export default function TenantDashboardPage() {
         paymentId={activeReceiptPaymentId}
       />
 
-      {/* 3. Offline / Manual Claim Modal */}
-      <Modal
-        open={claimOpen}
-        onClose={() => setClaimOpen(false)}
-        title={`Claim Direct Transfer for ${selectedInvoice?.number}`}
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            claimMutation.mutate();
-          }}
-          className="space-y-4 text-xs"
-        >
-          <div className="p-3 bg-bg rounded-lg border border-line space-y-1">
-            <div className="text-ink font-semibold">Direct Bank / UPI Transfer Claim</div>
-            <p className="text-ink-3 text-[11px]">
-              If you have already paid <strong>{selectedInvoice ? formatMoney(selectedInvoice.amount_paise) : ""}</strong> directly to the PG owner&apos;s bank account or QR code, enter the reference UTR number below.
-            </p>
-          </div>
 
-          <Field label="Transaction ID / UTR / Reference Number" hint="Found on your GPay/PhonePe/Bank debit SMS">
-            <TextInput
-              value={utr}
-              onChange={(e) => setUtr(e.target.value)}
-              placeholder="e.g. 423987102938"
-              required
-            />
-          </Field>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-line">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                setClaimOpen(false);
-                setUtr("");
-                setSelectedInvoice(null);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" loading={claimMutation.isPending}>
-              Submit Claim for Verification
-            </Button>
-          </div>
-        </form>
-      </Modal>
 
       {/* Police Verification Photo Upload Modal */}
       <Modal

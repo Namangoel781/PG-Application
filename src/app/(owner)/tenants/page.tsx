@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { TenantDirectoryItem } from "@/lib/types";
@@ -25,6 +25,7 @@ export default function TenantsDirectoryPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [waTarget, setWaTarget] = useState<SendWhatsAppTarget | null>(null);
+  const [movedOutOpen, setMovedOutOpen] = useState(false);
 
   // Extend stay modal state
   const [extendModalOpen, setExtendModalOpen] = useState(false);
@@ -54,13 +55,12 @@ export default function TenantsDirectoryPage() {
     onError: (err: Error) => push(err.message, "error"),
   });
 
-  // Fetch tenants
+  // Fetch all tenants
   const { data: tenants, isLoading } = useQuery({
-    queryKey: ["tenants", search, statusFilter],
+    queryKey: ["tenants", search],
     queryFn: () => {
       const params = new URLSearchParams();
       if (search) params.append("search", search);
-      if (statusFilter !== "all") params.append("status_filter", statusFilter);
       return api<TenantDirectoryItem[]>(`/tenants?${params.toString()}`);
     },
   });
@@ -102,15 +102,27 @@ export default function TenantsDirectoryPage() {
     { key: "short_term", label: "⚡ Short-Term Guests" },
     { key: "active", label: "Active" },
     { key: "notice", label: "Notice" },
-    { key: "moved_out", label: "Moved Out" },
+    { key: "moved_out", label: "📜 Moved Out" },
   ];
 
-  const filteredTenants = (tenants || []).filter((t) => {
-    if (statusFilter === "all") return true;
-    if (statusFilter === "short_term") return t.stay_type === "short_term";
-    if (statusFilter === "monthly") return t.stay_type !== "short_term" && t.status === "active";
-    return t.status === statusFilter;
-  });
+  const allTenantsList = tenants || [];
+  const currentTenants = useMemo(
+    () => allTenantsList.filter((t) => t.status !== "moved_out"),
+    [allTenantsList]
+  );
+  const movedOutTenants = useMemo(
+    () => allTenantsList.filter((t) => t.status === "moved_out"),
+    [allTenantsList]
+  );
+
+  const displayTenants = useMemo(() => {
+    if (statusFilter === "moved_out") return movedOutTenants;
+    if (statusFilter === "monthly") return currentTenants.filter((t) => t.stay_type !== "short_term");
+    if (statusFilter === "short_term") return currentTenants.filter((t) => t.stay_type === "short_term");
+    if (statusFilter === "active") return currentTenants.filter((t) => t.status === "active");
+    if (statusFilter === "notice") return currentTenants.filter((t) => t.status === "notice");
+    return currentTenants;
+  }, [statusFilter, currentTenants, movedOutTenants]);
 
   return (
     <div className="space-y-5">
@@ -151,11 +163,11 @@ export default function TenantsDirectoryPage() {
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
         </Card>
-      ) : filteredTenants.length === 0 ? (
+      ) : displayTenants.length === 0 ? (
         <EmptyState
           icon="👥"
-          title="No residents or guests found"
-          hint="Try searching with a different keyword or onboard a new resident or guest."
+          title={statusFilter === "moved_out" ? "No moved out records found" : "No residents or guests found"}
+          hint="Try searching with a different keyword or filter tab."
         />
       ) : (
         <Card className="overflow-hidden border border-line">
@@ -174,7 +186,7 @@ export default function TenantsDirectoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line bg-surface">
-                {filteredTenants.map((t) => (
+                {displayTenants.map((t) => (
                   <tr key={t.id} className="hover:bg-bg/40">
                     <td className="px-4 py-3 font-semibold text-ink">
                       <div className="flex flex-col gap-0.5">
@@ -198,7 +210,7 @@ export default function TenantsDirectoryPage() {
                     <td className="px-4 py-3 text-ink-2 font-mono text-xs">{t.phone}</td>
                     <td className="px-4 py-3 text-ink-2 text-xs">{t.property_name ?? "—"}</td>
                     <td className="px-4 py-3 font-medium text-ink text-xs">
-                      {t.room_number ? `Rm ${t.room_number} (${t.bed_label})` : "—"}
+                      {t.room_number ? `Rm ${t.room_number} (${t.bed_label || "Bed"})` : "—"}
                     </td>
                     <td className="px-4 py-3 font-mono text-ink text-xs">
                       {t.agreed_rent_paise ? formatMoney(t.agreed_rent_paise) : "—"}
@@ -264,6 +276,92 @@ export default function TenantsDirectoryPage() {
             </table>
           </div>
         </Card>
+      )}
+
+      {/* Hidden / Collapsible Past & Moved Out Residents Section */}
+      {statusFilter !== "moved_out" && movedOutTenants.length > 0 && (
+        <div className="pt-2 space-y-3">
+          <button
+            type="button"
+            onClick={() => setMovedOutOpen((v) => !v)}
+            className="flex w-full items-center justify-between p-3.5 rounded-xl border border-line bg-bg/50 hover:bg-bg transition text-left cursor-pointer shadow-2xs"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-ink">📜 Past &amp; Moved-Out Residents</span>
+              <span className="text-xs font-bold text-ink-3 bg-surface px-2 py-0.5 rounded-full border border-line">
+                {movedOutTenants.length}
+              </span>
+            </div>
+            <span className="text-xs text-ink-2 font-semibold flex items-center gap-1">
+              <span>{movedOutOpen ? "Hide Past Records" : "View Past Records"}</span>
+              <span>{movedOutOpen ? "▲" : "▼"}</span>
+            </span>
+          </button>
+
+          {movedOutOpen && (
+            <Card className="overflow-hidden border border-line bg-surface shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-bg text-ink-2 font-semibold">
+                    <tr className="border-b border-line text-xs">
+                      <th className="px-4 py-3">Past Resident</th>
+                      <th className="px-4 py-3">Phone</th>
+                      <th className="px-4 py-3">Property</th>
+                      <th className="px-4 py-3">Previous Room / Bed</th>
+                      <th className="px-4 py-3">Stay Duration</th>
+                      <th className="px-4 py-3">Agreed Rent</th>
+                      <th className="px-4 py-3">Deposit</th>
+                      <th className="px-4 py-3 text-center">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {movedOutTenants.map((t) => (
+                      <tr key={t.id} className="hover:bg-bg/40 opacity-80 hover:opacity-100">
+                        <td className="px-4 py-3 font-semibold text-ink">
+                          <Link href={`/tenants/${t.id}`} className="hover:underline hover:text-accent font-bold">
+                            {t.full_name}
+                          </Link>
+                          {t.stay_type === "short_term" && (
+                            <span className="ml-1.5 inline-flex items-center text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded-full">
+                              ⚡ Short-term
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-ink-2 font-mono text-xs">{t.phone}</td>
+                        <td className="px-4 py-3 text-ink-2 text-xs">{t.property_name ?? "—"}</td>
+                        <td className="px-4 py-3 font-medium text-ink text-xs">
+                          {t.room_number ? `Rm ${t.room_number} (${t.bed_label || "Bed"})` : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-ink-3 text-xs">
+                          {t.check_in_date ? new Date(t.check_in_date).toLocaleDateString() : "—"} →{" "}
+                          {t.check_out_date ? new Date(t.check_out_date).toLocaleDateString() : "Checkout"}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-ink text-xs">
+                          {t.agreed_rent_paise ? formatMoney(t.agreed_rent_paise) : "—"}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-ink text-xs">
+                          {t.deposit_paise ? formatMoney(t.deposit_paise) : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <StatusPill status="moved_out" />
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Link href={`/tenants/${t.id}`}>
+                            <Button variant="secondary" className="px-2 py-1 text-xs gap-1">
+                              <Eye className="w-3 h-3 text-ink-3" />
+                              <span>View Profile</span>
+                            </Button>
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </div>
       )}
 
       {/* Excel Import Modal */}

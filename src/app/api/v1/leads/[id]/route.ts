@@ -18,10 +18,22 @@ const LeadUpdate = z.object({
   property_id: z.string().uuid().optional(),
   full_name: z.string().min(1).max(200).optional(),
   phone: z.string().min(1).max(20).optional(),
-  email: z.string().email().max(255).nullish(),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .max(255)
+    .optional()
+    .nullable()
+    .or(z.literal(""))
+    .transform((v) => (v && v.trim() ? v.trim() : null)),
   source: z.string().max(50).optional(),
   status: z.string().max(30).optional(),
+  temperature: z.enum(["hot", "warm", "cold"]).optional(),
   notes: z.string().nullish(),
+  remarks: z.string().nullish(),
+  last_contacted_at: z.string().nullish(),
+  last_contacted_by_name: z.string().nullish(),
 });
 
 async function getLead(tx: any, orgId: string, id: string) {
@@ -49,7 +61,11 @@ export const GET = orgRoute("leads:read", async ({ params, principal, tx }) => {
     email: l.email,
     source: l.source,
     status: l.status,
+    temperature: l.temperature,
     notes: l.notes,
+    remarks: l.remarks,
+    last_contacted_at: l.lastContactedAt,
+    last_contacted_by_name: l.lastContactedByName,
     created_at: l.createdAt,
     updated_at: l.updatedAt,
   });
@@ -80,7 +96,14 @@ export const PATCH = orgRoute("leads:update", async ({ req, params, principal, t
   if (body.email !== undefined) values.email = body.email;
   if (body.source !== undefined) values.source = body.source;
   if (body.status !== undefined) values.status = body.status;
+  if (body.temperature !== undefined) values.temperature = body.temperature;
   if (body.notes !== undefined) values.notes = body.notes;
+  if (body.remarks !== undefined) values.remarks = body.remarks;
+  if (body.last_contacted_at !== undefined) {
+    values.lastContactedAt = body.last_contacted_at ? new Date(body.last_contacted_at) : null;
+    values.lastContactedByName = body.last_contacted_by_name ?? principal.actorLabel;
+    values.lastContactedByUserId = principal.userId;
+  }
 
   const [updated] = await tx
     .update(lead)
@@ -98,7 +121,11 @@ export const PATCH = orgRoute("leads:update", async ({ req, params, principal, t
     email: updated.email,
     source: updated.source,
     status: updated.status,
+    temperature: updated.temperature,
     notes: updated.notes,
+    remarks: updated.remarks,
+    last_contacted_at: updated.lastContactedAt,
+    last_contacted_by_name: updated.lastContactedByName,
     created_at: updated.createdAt,
     updated_at: updated.updatedAt,
   });

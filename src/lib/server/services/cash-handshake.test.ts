@@ -34,6 +34,7 @@ function createMockTx(config: {
   const createQueryChain = (tableName: string) => {
     const tableData = data[tableName] || [];
     const chain: any = {
+      leftJoin: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
       limit: vi.fn().mockImplementation((n: number) => tableData.slice(0, n)),
       orderBy: vi.fn().mockReturnThis(),

@@ -17,6 +17,10 @@ export interface AgreementOverrides {
   tenant_permanent_address?: string;
   lock_in_months?: number;
   notice_period_days?: number;
+  deposit_refund_days?: number;
+  electricity_type?: string; // "included" | "submeter" | "fixed" | "separate"
+  electricity_rate_per_unit?: number;
+  electricity_fixed_amount?: number;
   special_terms?: string;
 }
 
@@ -31,11 +35,13 @@ function elevenMonthEnd(start: string): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function electricityClause(mode: string, ratePaise?: number): string {
+function electricityClause(mode: string, ratePerUnit?: number, fixedAmount?: number): string {
   if (mode === "included")
     return "Electricity, water and maintenance charges are included in the monthly rent.";
   if (mode === "submeter")
-    return `Electricity shall be charged as per the sub-meter reading for the allotted unit at ₹${((ratePaise ?? 0) / 100).toFixed(2)} per unit, payable monthly by the Tenant.`;
+    return `Electricity shall be charged as per the sub-meter reading for the allotted unit at ₹${(ratePerUnit ?? 10).toFixed(2)} per unit, payable monthly by the Tenant.`;
+  if (mode === "fixed")
+    return `A fixed electricity charge of ₹${(fixedAmount ?? 500).toLocaleString("en-IN")} per month shall be payable by the Tenant along with the rent.`;
   return "Electricity charges shall be billed separately each month and are payable by the Tenant along with the rent.";
 }
 
@@ -54,10 +60,17 @@ export function buildAgreementData(args: {
   const bd = (org.businessDetails ?? {}) as Record<string, string>;
 
   const start = tenancy.joinDate;
-  const num = (v: string | undefined, dflt: number) => {
+  const num = (v: string | number | undefined, dflt: number) => {
     const n = Number(v);
     return Number.isFinite(n) && n > 0 ? n : dflt;
   };
+
+  const elecMode = overrides.electricity_type || bd.electricity_mode || "separate";
+  const elecClause = electricityClause(
+    elecMode,
+    overrides.electricity_rate_per_unit ?? (bd.electricity_rate ? Number(bd.electricity_rate) : undefined),
+    overrides.electricity_fixed_amount ?? (bd.electricity_fixed ? Number(bd.electricity_fixed) : undefined)
+  );
 
   return {
     template_version: TEMPLATE_VERSION,
@@ -88,8 +101,8 @@ export function buildAgreementData(args: {
     // Terms (overridable per tenant, else property defaults)
     lock_in_months: overrides.lock_in_months ?? num(bd.lock_in_months, 3),
     notice_period_days: overrides.notice_period_days ?? num(bd.notice_days, 30),
-    deposit_refund_days: num(bd.deposit_refund_days, 30),
-    electricity_clause: electricityClause(bd.electricity_mode || "separate", tenancy.agreedRentPaise),
+    deposit_refund_days: overrides.deposit_refund_days ?? num(bd.deposit_refund_days, 30),
+    electricity_clause: elecClause,
     special_terms: (overrides.special_terms ?? "").trim(),
 
     // Tenant

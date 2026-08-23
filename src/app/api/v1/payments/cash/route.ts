@@ -1,6 +1,6 @@
 /** POST /api/v1/payments/cash — staff records a cash/manual payment (verified on entry). */
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 
 import { bed, invoice, payment, room, tenancy } from "@/lib/server/db/schema";
 import { loadProperty } from "@/lib/server/domain/property";
@@ -25,6 +25,15 @@ export const POST = orgRoute("payments:record", async ({ req, principal, tx }) =
 
   if (inv.status === "paid") {
     throw BadRequest("This invoice is already marked as paid.");
+  }
+
+  const [existingVerified] = await tx
+    .select()
+    .from(payment)
+    .where(and(eq(payment.invoiceId, inv.id), eq(payment.status, "verified")))
+    .limit(1);
+  if (existingVerified) {
+    throw BadRequest("A verified payment record already exists for this invoice.");
   }
 
   // Managers may only collect for their assigned property.

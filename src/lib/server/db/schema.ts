@@ -575,6 +575,9 @@ export const expense = pgTable(
     propertyId: uuid("property_id")
       .references(() => property.id, { onDelete: "cascade" })
       .notNull(),
+    recordedByUserId: uuid("recorded_by_user_id").references(() => userAccount.id, {
+      onDelete: "set null",
+    }),
     category: varchar("category", { length: 50 }).notNull(), // Maintenance, Utility, Salary, Rent, Taxes, Other
     amountPaise: paise("amount_paise").notNull(),
     spentOn: date("spent_on").notNull(),
@@ -586,6 +589,7 @@ export const expense = pgTable(
     propertyIdx: index("ix_expense_property_id").on(t.propertyId),
     spentOnIdx: index("ix_expense_spent_on").on(t.spentOn),
     orgCategoryIdx: index("ix_expense_org_category").on(t.orgId, t.category),
+    recordedByIdx: index("ix_expense_recorded_by").on(t.recordedByUserId),
   }),
 );
 
@@ -604,13 +608,21 @@ export const lead = pgTable(
     email: varchar("email", { length: 255 }),
     source: varchar("source", { length: 50 }).default("other").notNull(),
     status: varchar("status", { length: 30 }).default("new").notNull(),
+    temperature: varchar("temperature", { length: 20 }).default("warm").notNull(), // hot | warm | cold
     notes: text("notes"),
+    remarks: text("remarks"),
+    lastContactedAt: timestamp("last_contacted_at", { withTimezone: true }),
+    lastContactedByName: varchar("last_contacted_by_name", { length: 200 }),
+    lastContactedByUserId: uuid("last_contacted_by_user_id").references(() => userAccount.id, {
+      onDelete: "set null",
+    }),
     ...timestamps,
   },
   (t) => ({
     orgIdx: index("ix_lead_org_id").on(t.orgId),
     propertyIdx: index("ix_lead_property_id").on(t.propertyId),
     orgStatusIdx: index("ix_lead_org_status").on(t.orgId, t.status),
+    temperatureIdx: index("ix_lead_temperature").on(t.temperature),
   }),
 );
 

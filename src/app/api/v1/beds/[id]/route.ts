@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { and, eq, ne } from "drizzle-orm";
 
-import { bed, room } from "@/lib/server/db/schema";
+import { bed, room, tenancy } from "@/lib/server/db/schema";
 import { bedOut, loadBed } from "@/lib/server/domain/property";
 import { parseBody } from "@/lib/server/http/body";
 import { Conflict, json } from "@/lib/server/http/errors";
@@ -36,9 +36,8 @@ export const PATCH = orgRoute("beds:update", async ({ req, params, principal, tx
 
 export const DELETE = orgRoute("beds:delete", async ({ params, principal, tx }) => {
   const { bed: b, room: r } = await loadBed(tx, principal, params.id);
-  if (b.status === "occupied" || b.status === "notice") {
-    throw Conflict("Cannot delete a bed that has an active or notice tenancy.");
-  }
+  // Cleanly remove any tenancies associated with this bed
+  await tx.delete(tenancy).where(eq(tenancy.bedId, b.id));
   await tx.delete(bed).where(eq(bed.id, b.id));
   await tx.update(room).set({ capacity: Math.max(0, r.capacity - 1) }).where(eq(room.id, r.id));
   await recordAudit(tx, principal, "bed.delete", "bed", b.id);

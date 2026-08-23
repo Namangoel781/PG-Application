@@ -1,7 +1,7 @@
 /**
  * GET /api/v1/analytics/overview — executive P&L, occupancy heatmap, aging dues & activity feed.
  */
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import {
   bed,
@@ -138,33 +138,78 @@ export const GET = orgRoute("reports:read", async ({ req, principal, tx }) => {
     };
   });
 
-  // 8. Recent Activity (Recent payments, complaints, leads, visitor passes)
+  // 8. Recent Activity — Filtered to the past 7 days (payments, complaints, leads)
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
   const recentPayments = await tx
-    .select()
+    .select({
+      id: payment.id,
+      amountPaise: payment.amountPaise,
+      mode: payment.mode,
+      utr: payment.utr,
+      status: payment.status,
+      createdAt: payment.createdAt,
+      tenantName: tenant.fullName,
+      roomNumber: room.number,
+    })
     .from(payment)
-    .where(eq(payment.orgId, principal.orgId!))
+    .leftJoin(invoice, eq(payment.invoiceId, invoice.id))
+    .leftJoin(tenancy, eq(invoice.tenancyId, tenancy.id))
+    .leftJoin(tenant, eq(tenancy.tenantId, tenant.id))
+    .leftJoin(bed, eq(tenancy.bedId, bed.id))
+    .leftJoin(room, eq(bed.roomId, room.id))
+    .where(
+      and(
+        eq(payment.orgId, principal.orgId!),
+        gte(payment.createdAt, sevenDaysAgo),
+      ),
+    )
     .orderBy(desc(payment.createdAt))
-    .limit(4);
+    .limit(10);
 
   const recentComplaints = await tx
-    .select()
+    .select({
+      id: complaint.id,
+      category: complaint.category,
+      description: complaint.description,
+      status: complaint.status,
+      createdAt: complaint.createdAt,
+      tenantName: tenant.fullName,
+      roomNumber: room.number,
+    })
     .from(complaint)
-    .where(eq(complaint.orgId, principal.orgId!))
+    .leftJoin(tenancy, eq(complaint.tenancyId, tenancy.id))
+    .leftJoin(tenant, eq(tenancy.tenantId, tenant.id))
+    .leftJoin(bed, eq(tenancy.bedId, bed.id))
+    .leftJoin(room, eq(bed.roomId, room.id))
+    .where(
+      and(
+        eq(complaint.orgId, principal.orgId!),
+        gte(complaint.createdAt, sevenDaysAgo),
+      ),
+    )
     .orderBy(desc(complaint.createdAt))
-    .limit(3);
+    .limit(10);
 
   const recentLeads = await tx
     .select()
     .from(lead)
-    .where(eq(lead.orgId, principal.orgId!))
+    .where(
+      and(
+        eq(lead.orgId, principal.orgId!),
+        gte(lead.createdAt, sevenDaysAgo),
+      ),
+    )
     .orderBy(desc(lead.createdAt))
-    .limit(3);
+    .limit(10);
 
   const activities: Array<{
     id: string;
     type: "payment" | "complaint" | "lead" | "visitor" | "notice";
     title: string;
     subtitle: string;
+    person_name?: string;
+    room_number?: string | null;
     timestamp: string;
     amount_paise?: number;
     status?: string;
@@ -175,7 +220,9 @@ export const GET = orgRoute("reports:read", async ({ req, principal, tx }) => {
       id: p.id,
       type: "payment",
       title: `Payment ${p.status === "verified" ? "Received" : p.status === "claimed" ? "Claimed" : "Rejected"}`,
-      subtitle: `${p.mode.toUpperCase()} · UTR: ${p.utr || "N/A"}`,
+      subtitle: `${p.mode.toUpperCase()}${p.utr ? ` · UTR: ${p.utr}` : ""}`,
+      person_name: p.tenantName || undefined,
+      room_number: p.roomNumber || undefined,
       timestamp: p.createdAt.toISOString(),
       amount_paise: p.amountPaise,
       status: p.status,
@@ -188,6 +235,8 @@ export const GET = orgRoute("reports:read", async ({ req, principal, tx }) => {
       type: "complaint",
       title: `Ticket: ${c.category}`,
       subtitle: c.description.slice(0, 45) + (c.description.length > 45 ? "..." : ""),
+      person_name: c.tenantName || undefined,
+      room_number: c.roomNumber || undefined,
       timestamp: c.createdAt.toISOString(),
       status: c.status,
     });
@@ -197,8 +246,9 @@ export const GET = orgRoute("reports:read", async ({ req, principal, tx }) => {
     activities.push({
       id: l.id,
       type: "lead",
-      title: `New Inquiry: ${l.fullName}`,
+      title: `New Inquiry`,
       subtitle: `Source: ${l.source} · Phone: ${l.phone}`,
+      person_name: l.fullName,
       timestamp: l.createdAt.toISOString(),
       status: l.status,
     });

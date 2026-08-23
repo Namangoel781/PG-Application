@@ -366,28 +366,76 @@ export default function ExecutiveDashboardPage() {
         </div>
 
         {/* Live Activity Stream (1 col) */}
-        <div className="space-y-4">
-          <h2 className="text-base font-bold text-ink">Recent Activity</h2>
-          <Card className="p-4 border border-line divide-y divide-line/60">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-ink">Recent Activity</h2>
+            <span className="text-[10px] font-semibold text-ink-3 bg-bg border border-line px-2 py-0.5 rounded-full">
+              Past 7 days
+            </span>
+          </div>
+
+          <Card className="p-3 border border-line divide-y divide-line/60 bg-surface">
             {analytics?.recent_activity.length === 0 ? (
-              <div className="text-xs text-ink-3 py-6 text-center">No recent activity yet.</div>
+              <div className="text-xs text-ink-3 py-6 text-center">No activity in the past 7 days.</div>
             ) : (
-              analytics?.recent_activity.map((act) => (
-                <div key={act.id} className="py-2.5 first:pt-0 last:pb-0 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-ink">{act.title}</span>
-                    <span className="text-[10px] text-ink-3">
-                      {new Date(act.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  </div>
-                  <div className="text-ink-2 text-[11px] truncate mt-0.5">{act.subtitle}</div>
-                  {act.amount_paise != null && (
-                    <div className="font-mono text-emerald-600 font-semibold mt-0.5">
-                      {formatMoney(act.amount_paise)}
+              analytics?.recent_activity.map((act) => {
+                const isPayment = act.type === "payment";
+                const isComplaint = act.type === "complaint";
+
+                return (
+                  <div key={act.id} className="py-2 first:pt-0 last:pb-0 text-xs flex items-start gap-2.5">
+                    {/* Compact visual badge */}
+                    <div
+                      className={`mt-0.5 shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-bold ${
+                        isPayment
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : isComplaint
+                          ? "bg-amber-50 text-amber-700 border border-amber-200"
+                          : "bg-blue-50 text-blue-700 border border-blue-200"
+                      }`}
+                    >
+                      {isPayment ? "₹" : isComplaint ? "🛠" : "👤"}
                     </div>
-                  )}
-                </div>
-              ))
+
+                    {/* Content */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                          <span className="font-bold text-ink truncate">
+                            {act.person_name || act.title}
+                          </span>
+
+                          {act.room_number && (
+                            <span className="text-[10px] font-semibold font-mono text-ink bg-bg border border-line px-1.5 py-0.2 rounded shrink-0">
+                              Rm {act.room_number}
+                            </span>
+                          )}
+
+                          {act.person_name && (
+                            <span className="text-[10px] text-ink-3 truncate">
+                              · {act.title}
+                            </span>
+                          )}
+                        </div>
+
+                        <span className="text-[10px] text-ink-3 shrink-0">
+                          {new Date(act.timestamp).toLocaleDateString([], { month: "short", day: "numeric" })},{" "}
+                          {new Date(act.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <div className="text-ink-2 text-[11px] truncate">{act.subtitle}</div>
+                        {act.amount_paise != null && (
+                          <div className="font-mono text-emerald-600 font-bold text-[11px] shrink-0">
+                            {formatMoney(act.amount_paise)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </Card>
         </div>

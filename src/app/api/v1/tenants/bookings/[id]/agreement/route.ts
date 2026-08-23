@@ -17,13 +17,15 @@ import { json, NotFound } from "@/lib/server/http/errors";
 import { orgRoute } from "@/lib/server/http/handler";
 import { recordAudit } from "@/lib/server/services/audit";
 
-export const runtime = "nodejs";
-
 const Overrides = z.object({
   tenant_govt_id: z.string().optional(),
   tenant_permanent_address: z.string().optional(),
   lock_in_months: z.number().int().min(0).max(60).optional(),
   notice_period_days: z.number().int().min(0).max(365).optional(),
+  deposit_refund_days: z.number().int().min(0).max(365).optional(),
+  electricity_type: z.string().optional(),
+  electricity_rate_per_unit: z.number().optional(),
+  electricity_fixed_amount: z.number().optional(),
   special_terms: z.string().optional(),
 });
 

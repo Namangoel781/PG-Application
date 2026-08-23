@@ -50,10 +50,17 @@ export const GET = handle(async ({ params }) => {
   );
 });
 
-const CreateVisitorPassSchema = z.object({
+const VisitorItemSchema = z.object({
   visitor_name: z.string().min(2).max(200),
   phone: z.string().min(10).max(20),
-  relation: z.string().min(1).max(50),
+  relation: z.string().min(1).max(50).default("Friend"),
+});
+
+const CreateVisitorPassSchema = z.object({
+  visitors: z.array(VisitorItemSchema).min(1).optional(),
+  visitor_name: z.string().min(2).max(200).optional(),
+  phone: z.string().min(10).max(20).optional(),
+  relation: z.string().min(1).max(50).optional(),
   visit_type: z.enum(["day_visit", "overnight_stay"]).default("day_visit"),
   expected_arrival: z.string(), // ISO string or datetime-local
   expected_departure: z.string().optional(),
@@ -73,23 +80,43 @@ export const POST = handle(async ({ req, params }) => {
     throw BadRequest("Visitor passes and guest desk are disabled for this property.");
   }
 
-  const [pass] = await adminDb
-    .insert(visitorPass)
-    .values({
-      orgId: tc.orgId,
-      propertyId: r.propertyId,
-      tenancyId: tc.id,
-      visitorName: body.visitor_name,
+  // Determine list of visitors
+  const visitorList: { visitor_name: string; phone: string; relation: string }[] = [];
+  if (body.visitors && body.visitors.length > 0) {
+    visitorList.push(...body.visitors);
+  } else if (body.visitor_name && body.phone) {
+    visitorList.push({
+      visitor_name: body.visitor_name,
       phone: body.phone,
-      relation: body.relation,
-      visitType: body.visit_type,
-      expectedArrival: new Date(body.expected_arrival),
-      expectedDeparture: body.expected_departure ? new Date(body.expected_departure) : null,
-      status: "pending",
-      overnightChargePaise: body.visit_type === "overnight_stay" ? 50000 : 0, // ₹500 default overnight fee
-      notes: body.notes || null,
-    })
+      relation: body.relation || "Friend",
+    });
+  } else {
+    throw BadRequest("Please provide at least one visitor name and phone number.");
+  }
+
+  const arrivalDate = new Date(body.expected_arrival);
+  const departureDate = body.expected_departure ? new Date(body.expected_departure) : null;
+  const chargePaise = body.visit_type === "overnight_stay" ? 50000 : 0; // ₹500 default overnight fee
+
+  const inserted = await adminDb
+    .insert(visitorPass)
+    .values(
+      visitorList.map((v) => ({
+        orgId: tc.orgId,
+        propertyId: r.propertyId,
+        tenancyId: tc.id,
+        visitorName: v.visitor_name,
+        phone: v.phone,
+        relation: v.relation,
+        visitType: body.visit_type,
+        expectedArrival: arrivalDate,
+        expectedDeparture: departureDate,
+        status: "pending",
+        overnightChargePaise: chargePaise,
+        notes: body.notes || null,
+      }))
+    )
     .returning();
 
-  return json(pass, 201);
+  return json(inserted, 201);
 });

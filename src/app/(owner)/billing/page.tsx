@@ -273,35 +273,35 @@ export default function BillingPage() {
   const renderPaymentModeBadge = (inv: InvoiceItem) => {
     if (inv.status !== "paid") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-bg text-ink-3 border border-line">
-          — Pending
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-300 shadow-2xs">
+          ⏳ Unpaid / Pending
         </span>
       );
     }
     const mode = inv.payment_mode;
     if (mode === "upi" || mode === "gateway") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 shadow-2xs">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200 shadow-2xs">
           ⚡ UPI / Online
         </span>
       );
     }
     if (mode === "cash") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
           💵 Cash
         </span>
       );
     }
     if (mode === "bank") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">
           🏛 Bank Transfer
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
         ✓ Paid
       </span>
     );
@@ -312,7 +312,7 @@ export default function BillingPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-ink">Billing &amp; Collections</h1>
+          <h1 className="text-xl font-bold text-ink">Billing &amp; Invoices</h1>
           <p className="text-xs text-ink-2">Generate invoices, track dues, verify payment claims, and manage online gateway settlements.</p>
         </div>
         <div className="flex flex-wrap gap-2">

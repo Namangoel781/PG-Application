@@ -17,7 +17,16 @@ export function PwaManager() {
   const [dismissed, setDismissed] = useState<boolean>(false);
   const [installedSuccessfully, setInstalledSuccessfully] = useState<boolean>(false);
 
+  const [isMobileOrTablet, setIsMobileOrTablet] = useState<boolean>(false);
+
   useEffect(() => {
+    // Check if device is mobile or tablet
+    const userAgent = typeof window !== "undefined" ? window.navigator.userAgent.toLowerCase() : "";
+    const isMobileDevice =
+      /android|iphone|ipad|ipod|windows phone|mobile|tablet/i.test(userAgent) ||
+      (typeof window !== "undefined" && window.innerWidth <= 1024);
+    setIsMobileOrTablet(isMobileDevice);
+
     // 1. Register Service Worker
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker
@@ -41,7 +50,6 @@ export function PwaManager() {
     checkStandalone();
 
     // 3. Detect iOS
-    const userAgent = window.navigator.userAgent.toLowerCase();
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
     setIsIos(isIosDevice);
 
@@ -79,8 +87,8 @@ export function PwaManager() {
     }
   };
 
-  // If already opened as installed standalone app, or dismissed, don't show full banner
-  if (isStandalone || dismissed) {
+  // If already opened as installed standalone app, dismissed, or desktop/laptop, don't show banner
+  if (isStandalone || dismissed || !isMobileOrTablet) {
     return null;
   }
 
@@ -101,11 +109,11 @@ export function PwaManager() {
         </div>
       )}
 
-      {/* Floating Modern Mobile Install Banner */}
+      {/* Floating Modern Mobile Install Banner (Mobile & Tablets only) */}
       {showBanner && (
         <aside
           aria-label="Install App Banner"
-          className="fixed bottom-16 sm:bottom-6 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-40 rounded-2xl bg-surface/95 backdrop-blur-md border border-line p-3.5 shadow-2xl transition-all animate-fade-in"
+          className="fixed bottom-16 sm:bottom-6 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-40 rounded-2xl bg-surface/95 backdrop-blur-md border border-line p-3.5 shadow-2xl transition-all animate-fade-in md:hidden"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">

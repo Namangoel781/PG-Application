@@ -142,11 +142,32 @@ export default function MessManagementPage() {
             <span>🍽️</span> Mess &amp; Meal Operations
           </h1>
           <p className="text-sm text-ink-2">
-            Weekly menu planner, daily live kitchen headcounts, and food wastage prevention.
+            Weekly menu planner, meal schedules, and resident food broadcast.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="text-xs bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 gap-1.5"
+            onClick={() => {
+              const propertyName = properties?.find((p) => p.id === propId)?.name || "PG";
+              const menuSummary =
+                messData?.headcounts
+                  .map((h) => `${MEAL_ICONS[h.meal_type]} *${h.label}*: ${h.menu_items}`)
+                  .join("\n") || "Menu not set";
+              const msg = `🍽️ *Today's Special Food Menu at ${propertyName}* (${new Date(
+                selectedDate
+              ).toLocaleDateString("en-IN")}):\n\n${menuSummary}\n\n👉 View daily menus in your Resident Portal.`;
+              openWhatsApp("", msg);
+            }}
+            title="Broadcast today's food menu on WhatsApp"
+          >
+            <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Broadcast Menu on WhatsApp</span>
+          </Button>
+
           {!isManager && properties && properties.length > 1 && (
             <div className="w-48">
               <Select
@@ -203,81 +224,6 @@ export default function MessManagementPage() {
           )}
         </Card>
       )}
-
-      {/* Live Headcount Section */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-ink-2">
-            Live Kitchen Headcount · {new Date(selectedDate).toLocaleDateString("en-IN", { weekday: "long", month: "short", day: "numeric" })}
-          </h2>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-accent-deep bg-accent-soft/40 px-2.5 py-1 rounded-full">
-              {messData?.total_residents ?? 0} Total Active Residents
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="text-xs bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 gap-1.5"
-              onClick={() => {
-                const propertyName = properties?.find(p => p.id === propId)?.name || "PG";
-                const menuSummary = messData?.headcounts.map(h => `${MEAL_ICONS[h.meal_type]} *${h.label}*: ${h.menu_items}`).join("\n") || "Menu not set";
-                const msg = `🍽️ *Today's Special Food Menu at ${propertyName}* (${new Date(selectedDate).toLocaleDateString("en-IN")}):\n\n${menuSummary}\n\n👉 Need to opt out or request guest plates? Login to your Resident Portal.`;
-                openWhatsApp("", msg);
-              }}
-              title="Broadcast today's food menu on WhatsApp"
-            >
-              <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Broadcast Menu on WhatsApp</span>
-            </Button>
-          </div>
-        </div>
-
-        {isLoading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {messData?.headcounts.map((h) => (
-              <Card key={h.meal_type} className="p-4 relative overflow-hidden border border-line hover:border-accent/50 transition">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">{MEAL_ICONS[h.meal_type]}</span>
-                    <span className="font-bold text-ink">{h.label}</span>
-                  </div>
-                  {h.is_special && (
-                    <span className="text-[10px] uppercase font-extrabold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
-                      Special
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-3 flex items-baseline justify-between">
-                  <div>
-                    <div className="font-mono text-3xl font-extrabold text-ink">
-                      {h.expected_plates}
-                    </div>
-                    <div className="text-[11px] font-semibold text-ink-3">Plates to Prepare</div>
-                  </div>
-
-                  <div className="text-right text-xs space-y-0.5">
-                    <div className="text-crit-text font-medium">-{h.opt_outs} opted out</div>
-                    {h.guests > 0 && <div className="text-good-text font-medium">+{h.guests} guests</div>}
-                  </div>
-                </div>
-
-                <div className="mt-3 pt-2 border-t border-line/60 text-[11px] text-ink-2 truncate">
-                  <span className="font-semibold text-ink-3">Menu: </span>
-                  {h.menu_items}
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
 
       {/* Weekly Menu Planner */}
       <div className="space-y-4 pt-2">

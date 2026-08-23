@@ -155,14 +155,14 @@ export default function SettingsPage() {
       currentBd.branch = "";
     }
 
-    save.mutate({ business_details: currentBd });
+    save.mutate({ name: form.name, business_details: currentBd });
   };
 
   const save = useMutation({
     mutationFn: (patch: Partial<Settings>) => api<Settings>("/settings", { method: "PATCH", body: patch }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["settings"] });
-      push("Settings saved");
+      push("Settings saved successfully!");
     },
     onError: (e: Error) => push(e.message, "error"),
   });
@@ -170,65 +170,99 @@ export default function SettingsPage() {
   if (isLoading || !data) return <Skeleton className="h-96" />;
 
   return (
-    <div className="max-w-2xl space-y-5">
-      <h1 className="text-xl font-bold text-ink">Settings</h1>
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-xl font-bold text-ink">Settings &amp; Configuration</h1>
+        <p className="text-xs font-medium text-ink-2 mt-0.5">
+          Manage your organisation profile, taxation, payment collections, and team access permissions.
+        </p>
+      </div>
 
       {/* Payments */}
-      <Card className="p-5">
-        <div className="caps-label mb-3">Payments</div>
-        <Field label="Owner UPI VPA" hint="Shown on the tenant pay screen. Format: name@bank">
+      <Card className="p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Payment Collections &amp; Gateway</h2>
+          <p className="text-xs font-medium text-ink-2 mt-0.5">
+            Configure direct UPI handle and dynamic payment QR for resident collections.
+          </p>
+        </div>
+        <Field label="Owner UPI VPA" hint="Shown on resident pay screen (e.g. yourname@okhdfcbank)">
           <TextInput
             value={form.upi_vpa ?? ""}
             onChange={(e) => setForm({ ...form, upi_vpa: e.target.value })}
-            placeholder="sunrisepg@okhdfcbank"
+            placeholder="e.g. sunrisehospitality@icici"
           />
         </Field>
-        <div className="mt-3">
+        <div className="pt-1">
           <Button onClick={() => save.mutate({ upi_vpa: form.upi_vpa })} loading={save.isPending}>
-            Save payments
+            Save UPI Settings
           </Button>
         </div>
       </Card>
 
       {/* Invoice rules */}
-      <Card className="p-5">
-        <div className="caps-label mb-3">Invoice rules</div>
+      <Card className="p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Automated Invoicing Rules</h2>
+          <p className="text-xs font-medium text-ink-2 mt-0.5">
+            Set billing generation cycles, default payment due windows, and pro-rata calculation method.
+          </p>
+        </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Field label="Generation day">
-            <TextInput type="number" min={1} max={28} value={form.invoice_generation_day ?? 28}
-              onChange={(e) => setForm({ ...form, invoice_generation_day: Number(e.target.value) })} />
+          <Field label="Invoice Generation Day" hint="Day of month to generate bills (1–28)">
+            <TextInput
+              type="number"
+              min={1}
+              max={28}
+              value={form.invoice_generation_day ?? 1}
+              onChange={(e) => setForm({ ...form, invoice_generation_day: Number(e.target.value) })}
+            />
           </Field>
-          <Field label="Due day">
-            <TextInput type="number" min={1} max={28} value={form.invoice_due_day ?? 5}
-              onChange={(e) => setForm({ ...form, invoice_due_day: Number(e.target.value) })} />
+          <Field label="Payment Due Day" hint="Last day before late reminders">
+            <TextInput
+              type="number"
+              min={1}
+              max={28}
+              value={form.invoice_due_day ?? 5}
+              onChange={(e) => setForm({ ...form, invoice_due_day: Number(e.target.value) })}
+            />
           </Field>
-          <Field label="Pro-rata mode">
-            <Select value={form.prorata_mode ?? "actual_days"}
-              onChange={(e) => setForm({ ...form, prorata_mode: e.target.value })}>
-              <option value="actual_days">Actual days</option>
-              <option value="thirty_day">30-day month</option>
+          <Field label="Pro-rata Calculation">
+            <Select
+              value={form.prorata_mode ?? "actual_days"}
+              onChange={(e) => setForm({ ...form, prorata_mode: e.target.value })}
+            >
+              <option value="actual_days">Actual days in month (28/30/31)</option>
+              <option value="thirty_day">Standard 30-day month</option>
             </Select>
           </Field>
         </div>
-        <div className="mt-3">
+        <div className="pt-1">
           <Button
-            onClick={() => save.mutate({
-              invoice_generation_day: form.invoice_generation_day,
-              invoice_due_day: form.invoice_due_day,
-              prorata_mode: form.prorata_mode,
-            })}
+            onClick={() =>
+              save.mutate({
+                invoice_generation_day: form.invoice_generation_day,
+                invoice_due_day: form.invoice_due_day,
+                prorata_mode: form.prorata_mode,
+              })
+            }
             loading={save.isPending}
           >
-            Save invoice rules
+            Save Invoicing Rules
           </Button>
         </div>
       </Card>
 
       {/* GST & Taxation */}
-      <Card className="p-5">
-        <div className="caps-label mb-3">GST &amp; Taxation</div>
+      <Card className="p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">GST &amp; Tax Compliance</h2>
+          <p className="text-xs font-medium text-ink-2 mt-0.5">
+            Configure GST rates and GSTIN to print on tenant tax invoices.
+          </p>
+        </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Field label="GST Rate (%)" hint="e.g. 18 for 18%">
+          <Field label="GST Rate (%)" hint="e.g. 12 or 18">
             <TextInput
               type="number"
               step="any"
@@ -242,8 +276,8 @@ export default function SettingsPage() {
               value={form.gst_type ?? "exclusive"}
               onChange={(e) => setForm({ ...form, gst_type: e.target.value })}
             >
-              <option value="exclusive">Exclusive (Added to rent)</option>
-              <option value="inclusive">Inclusive (Deducted from rent)</option>
+              <option value="exclusive">Exclusive (Added to base rent)</option>
+              <option value="inclusive">Inclusive (Included within rent)</option>
             </Select>
           </Field>
           <Field label="GSTIN (Tax ID)">
@@ -254,7 +288,7 @@ export default function SettingsPage() {
             />
           </Field>
         </div>
-        <div className="mt-3">
+        <div className="pt-1">
           <Button
             onClick={() =>
               save.mutate({
@@ -271,30 +305,54 @@ export default function SettingsPage() {
       </Card>
 
       {/* Business & legal details */}
-      <Card className="p-5">
-        <div className="caps-label mb-1">Business &amp; legal details</div>
-        <p className="mb-3 text-xs text-ink-3">
-          Company registration and bank details for invoices &amp; records. GST is configured above.
-        </p>
+      <Card className="p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Business &amp; Legal Details</h2>
+          <p className="text-xs font-medium text-ink-2 mt-0.5">
+            Organisation brand name, registered company details, and bank accounts for invoices &amp; records.
+          </p>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Registered / legal name">
-            <TextInput value={bd.legal_name ?? ""} onChange={(e) => setBd("legal_name", e.target.value)} placeholder="e.g. Sunrise Hospitality Pvt Ltd" />
+          <Field label="Organisation / Brand Name" hint="Display name in resident portals & receipts">
+            <TextInput
+              value={form.name ?? ""}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Sunrise Stays"
+            />
+          </Field>
+          <Field label="Registered / Legal Name" hint="Official company entity name">
+            <TextInput
+              value={bd.legal_name ?? ""}
+              onChange={(e) => setBd("legal_name", e.target.value)}
+              placeholder="e.g. Sunrise Hospitality Pvt Ltd"
+            />
           </Field>
           <Field label="CIN" hint="Corporate Identification Number">
-            <TextInput value={bd.cin ?? ""} onChange={(e) => setBd("cin", e.target.value)} placeholder="e.g. U55101DL2020PTC123456" />
+            <TextInput
+              value={bd.cin ?? ""}
+              onChange={(e) => setBd("cin", e.target.value)}
+              placeholder="e.g. U55101DL2020PTC123456"
+            />
           </Field>
-          <Field label="PAN">
-            <TextInput value={bd.pan ?? ""} onChange={(e) => setBd("pan", e.target.value)} placeholder="e.g. AAAAA1111A" />
+          <Field label="PAN (Company / Owner PAN)">
+            <TextInput
+              value={bd.pan ?? ""}
+              onChange={(e) => setBd("pan", e.target.value)}
+              placeholder="e.g. AAAAA1111A"
+            />
           </Field>
         </div>
 
-        <div className="caps-label mb-3 mt-5 border-t border-line pt-4 flex items-center justify-between">
-          <span>Bank accounts</span>
+        <div className="border-t border-line pt-4 flex items-center justify-between">
+          <div>
+            <h3 className="text-xs font-bold text-ink uppercase tracking-wider">Bank Accounts</h3>
+            <p className="text-[11px] font-medium text-ink-2">Accounts printed on invoices for direct IMPS/NEFT transfers.</p>
+          </div>
           <Button
             type="button"
             variant="secondary"
-            className="text-xs py-1 px-3 min-h-0"
+            className="text-xs py-1 px-3 min-h-0 font-bold"
             onClick={() => {
               setEditingAccount(null);
               setModalOpen(true);
@@ -305,40 +363,40 @@ export default function SettingsPage() {
         </div>
 
         {/* List of bank accounts */}
-        {(!bd.bank_accounts || bd.bank_accounts.length === 0) ? (
-          <div className="text-center py-6 border border-dashed border-line rounded-lg text-ink-3 text-sm">
-            No bank accounts added yet. Click "+ Add Bank Account" to configure one.
+        {!bd.bank_accounts || bd.bank_accounts.length === 0 ? (
+          <div className="text-center py-6 border border-dashed border-line rounded-xl text-ink-2 font-medium text-xs bg-bg/40">
+            No bank accounts added yet. Click &ldquo;+ Add Bank Account&rdquo; to configure your receiving account.
           </div>
         ) : (
           <div className="space-y-3">
             {bd.bank_accounts.map((acc: BankAccount) => (
               <div
                 key={acc.id}
-                className={`p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
-                  acc.is_primary ? "border-accent bg-accent-soft/10" : "border-line bg-surface"
+                className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+                  acc.is_primary ? "border-accent bg-accent-soft/20 shadow-2xs" : "border-line bg-surface"
                 }`}
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-sm text-ink">{acc.bank_name}</span>
+                    <span className="font-bold text-sm text-ink">{acc.bank_name}</span>
                     {acc.is_primary && (
-                      <span className="text-[10px] font-bold text-accent bg-accent-soft px-1.5 py-0.5 rounded-full">
-                        Primary
+                      <span className="text-[10px] font-bold text-accent-deep bg-accent-soft px-2 py-0.5 rounded-full border border-accent/20">
+                        Primary Account
                       </span>
                     )}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-xs text-ink-2 font-mono">
-                    <div><span className="text-ink-3 font-sans">Holder:</span> {acc.account_holder}</div>
-                    <div><span className="text-ink-3 font-sans">A/C:</span> {acc.account_number}</div>
-                    <div><span className="text-ink-3 font-sans">IFSC:</span> {acc.ifsc}</div>
-                    {acc.branch && <div><span className="text-ink-3 font-sans">Branch:</span> {acc.branch}</div>}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-xs text-ink font-mono">
+                    <div><span className="text-ink-2 font-sans font-medium">Holder:</span> {acc.account_holder}</div>
+                    <div><span className="text-ink-2 font-sans font-medium">A/C:</span> {acc.account_number}</div>
+                    <div><span className="text-ink-2 font-sans font-medium">IFSC:</span> {acc.ifsc}</div>
+                    {acc.branch && <div><span className="text-ink-2 font-sans font-medium">Branch:</span> {acc.branch}</div>}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 self-end sm:self-center">
                   <Button
                     type="button"
                     variant="secondary"
-                    className="px-2.5 py-1 text-xs min-h-0"
+                    className="px-2.5 py-1 text-xs min-h-0 font-bold"
                     onClick={() => {
                       setEditingAccount(acc);
                       setModalOpen(true);
@@ -349,7 +407,7 @@ export default function SettingsPage() {
                   <Button
                     type="button"
                     variant="danger"
-                    className="px-2.5 py-1 text-xs min-h-0"
+                    className="px-2.5 py-1 text-xs min-h-0 font-bold"
                     onClick={() => deleteAccount(acc.id)}
                   >
                     Delete
@@ -361,41 +419,43 @@ export default function SettingsPage() {
         )}
 
         <div className="mt-4">
-          <Field label="Other details" hint="Any additional legal / registration notes">
+          <Field label="Other Legal Notes / Details" hint="Any additional license numbers, registered address, etc.">
             <textarea
               value={bd.notes ?? ""}
               onChange={(e) => setBd("notes", e.target.value)}
               rows={3}
-              placeholder="e.g. FSSAI license, trade license number, registered address…"
+              placeholder="e.g. FSSAI license, trade license number, registered corporate address…"
               className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
             />
           </Field>
         </div>
 
-        <div className="mt-3">
+        <div className="pt-1">
           <Button onClick={handleSaveBusinessDetails} loading={save.isPending}>
-            Save business details
+            Save Business &amp; Legal Details
           </Button>
         </div>
       </Card>
 
       {/* Rent agreement defaults */}
-      <Card className="p-5">
-        <div className="caps-label mb-1">Rent agreement</div>
-        <p className="mb-3 text-xs text-ink-3">
-          Owner details &amp; default terms auto-filled into every tenant&apos;s rent agreement.
-        </p>
+      <Card className="p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Default Tenancy &amp; Agreement Terms</h2>
+          <p className="text-xs font-medium text-ink-2 mt-0.5">
+            Default policy terms and legal jurisdiction auto-filled into digital rent agreements.
+          </p>
+        </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Owner Govt ID" hint="Aadhaar / PAN shown on the agreement">
+          <Field label="Owner Govt ID" hint="Aadhaar / PAN shown on agreements">
             <TextInput value={bd.owner_govt_id ?? ""} onChange={(e) => setBd("owner_govt_id", e.target.value)} placeholder="e.g. AAAAA1111A" />
           </Field>
-          <Field label="Owner phone">
+          <Field label="Owner Phone Number">
             <TextInput value={bd.owner_phone ?? ""} onChange={(e) => setBd("owner_phone", e.target.value)} placeholder="e.g. 9810011111" />
           </Field>
-          <Field label="Owner address">
+          <Field label="Owner Address">
             <TextInput value={bd.owner_address ?? ""} onChange={(e) => setBd("owner_address", e.target.value)} placeholder="Owner's residential address" />
           </Field>
-          <Field label="Jurisdiction city" hint="Courts for disputes">
+          <Field label="Legal Jurisdiction City" hint="Courts for dispute resolution">
             <TextInput value={bd.jurisdiction_city ?? ""} onChange={(e) => setBd("jurisdiction_city", e.target.value)} placeholder="e.g. Noida" />
           </Field>
         </div>
@@ -410,7 +470,7 @@ export default function SettingsPage() {
           <Field label="Deposit refund (days)">
             <TextInput type="number" value={bd.deposit_refund_days ?? "30"} onChange={(e) => setBd("deposit_refund_days", e.target.value)} />
           </Field>
-          <Field label="Electricity">
+          <Field label="Electricity Billing">
             <Select value={bd.electricity_mode ?? "separate"} onChange={(e) => setBd("electricity_mode", e.target.value)}>
               <option value="included">Included in rent</option>
               <option value="separate">Billed separately</option>
@@ -420,43 +480,20 @@ export default function SettingsPage() {
         </div>
 
         <div className="mt-4">
-          <Field label="House rules (Annexure A)" hint="One rule per line">
+          <Field label="Default House Rules (Annexure A)" hint="One rule per line">
             <textarea
               value={bd.house_rules ?? ""}
               onChange={(e) => setBd("house_rules", e.target.value)}
               rows={4}
-              placeholder={"Gate closes at 11 pm\nNo smoking or alcohol\nGuests only in the common area until 8 pm"}
+              placeholder={"Gate closes at 11 pm\nNo smoking or alcohol on premises\nGuests allowed in common area until 8 pm"}
               className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
             />
           </Field>
         </div>
 
-        <div className="mt-3">
+        <div className="pt-1">
           <Button onClick={() => save.mutate({ business_details: form.business_details ?? {} })} loading={save.isPending}>
-            Save agreement defaults
-          </Button>
-        </div>
-      </Card>
-
-      {/* Branding */}
-      <Card className="p-5">
-        <div className="caps-label mb-3">Branding</div>
-        <Field label="Organisation name">
-          <TextInput value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        </Field>
-        <div className="mt-3">
-          <Field label="Accent colour">
-            <input
-              type="color"
-              value={form.accent_color ?? "#2a5fc4"}
-              onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
-              className="h-10 w-20 rounded border border-line"
-            />
-          </Field>
-        </div>
-        <div className="mt-3">
-          <Button onClick={() => save.mutate({ name: form.name, accent_color: form.accent_color })} loading={save.isPending}>
-            Save branding
+            Save Agreement Defaults
           </Button>
         </div>
       </Card>
@@ -669,46 +706,65 @@ function StaffSection() {
   const propName = (id: string | null) => properties?.find((p) => p.id === id)?.name ?? "—";
 
   return (
-    <Card className="p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="caps-label">Staff & Co-Owners</span>
-        <Button variant="secondary" onClick={() => setOpen(true)}>+ Invite member</Button>
+    <Card className="p-5 space-y-4">
+      <div className="flex items-center justify-between border-b border-line pb-3">
+        <div>
+          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Staff &amp; Owners Team</h2>
+          <p className="text-xs font-medium text-ink-2 mt-0.5">
+            Manage admin users, property managers, and discount authorization limits.
+          </p>
+        </div>
+        <Button variant="secondary" onClick={() => setOpen(true)} className="font-bold text-xs">
+          + Invite Member
+        </Button>
       </div>
+
       {!staff || staff.length === 0 ? (
-        <p className="text-sm text-ink-3">No staff members yet.</p>
+        <p className="text-sm text-ink-2 font-medium py-4 text-center">No staff members configured yet.</p>
       ) : (
         <div className="divide-y divide-line">
           {staff.map((s) => (
-            <div key={s.id} className="flex items-center justify-between py-2 text-sm">
+            <div key={s.id} className="flex items-center justify-between py-3 text-sm">
               <div>
-                <div className="flex items-center font-semibold text-ink">
+                <div className="flex items-center font-bold text-ink text-sm">
                   {s.full_name}
                   {s.role === "org_owner" && (
-                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent-soft text-accent-deep ml-2 shadow-sm">
-                      Co-owner
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 ml-2 shadow-2xs">
+                      Owner
+                    </span>
+                  )}
+                  {s.role === "property_manager" && (
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 ml-2 shadow-2xs">
+                      Manager
                     </span>
                   )}
                   {s.id === me?.id && (
-                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-bg text-ink-3 ml-2 border border-line">
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-bg text-ink-2 ml-2 border border-line">
                       You
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-ink-2">{s.email}</div>
+                <div className="text-xs font-mono text-ink-2 mt-0.5">{s.email}</div>
               </div>
               <div className="flex items-center gap-4">
-                <div className="text-right text-xs text-ink-2">
+                <div className="text-right text-xs">
                   {s.role === "org_owner" ? (
-                    <div>All Properties Access</div>
+                    <div className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                      Full Access
+                    </div>
                   ) : (
                     <>
-                      <div>{propName(s.property_id)}</div>
-                      <div className="tabular">Discount ≤ {formatMoney(s.discount_limit_paise)}</div>
+                      <div className="font-bold text-ink">{propName(s.property_id)}</div>
+                      <div className="text-ink-2 text-[11px] font-medium">Discount Limit: {formatMoney(s.discount_limit_paise)}</div>
                     </>
                   )}
                 </div>
                 {s.id !== me?.id && (
-                  <Button variant="secondary" className="px-2.5 py-1 text-xs min-h-0" onClick={() => handleOpenEdit(s)}>
+                  <Button
+                    variant="secondary"
+                    className="px-2.5 py-1 text-xs min-h-0 font-bold"
+                    onClick={() => handleOpenEdit(s)}
+                  >
                     Manage Access
                   </Button>
                 )}
@@ -719,27 +775,27 @@ function StaffSection() {
       )}
 
       {/* Invite Member Modal */}
-      <Modal open={open} onClose={() => setOpen(false)} title="Invite team member">
+      <Modal open={open} onClose={() => setOpen(false)} title="Invite Team Member">
         <form onSubmit={(e) => { e.preventDefault(); invite.mutate(); }} className="space-y-4">
-          <Field label="Role">
+          <Field label="Role & Access Level">
             <Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
-              <option value="property_manager">Property Manager (Locked to single property)</option>
-              <option value="org_owner">Co-owner (All properties + settings access)</option>
+              <option value="property_manager">Property Manager (Assigned to single property)</option>
+              <option value="org_owner">Owner (All properties &amp; full settings access)</option>
             </Select>
           </Field>
-          <Field label="Full name"><TextInput value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} required /></Field>
-          <Field label="Email"><TextInput type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></Field>
-          <Field label="Phone (WhatsApp)"><TextInput value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-          <Field label="Temporary password"><TextInput value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></Field>
+          <Field label="Full Name"><TextInput value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} placeholder="e.g. Rahul Sharma" required /></Field>
+          <Field label="Email Address"><TextInput type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="e.g. rahul@pg.com" required /></Field>
+          <Field label="Phone (WhatsApp)"><TextInput value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="e.g. 9876543210" /></Field>
+          <Field label="Temporary Password"><TextInput value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="Set a secure password" required /></Field>
           
           {f.role === "property_manager" && (
             <>
-              <Field label="Discount limit (₹)" hint="Max discount vs default rate this manager may apply">
+              <Field label="Discount Limit (₹)" hint="Maximum discretionary discount manager may offer">
                 <TextInput type="number" value={f.discountRupees} onChange={(e) => setF({ ...f, discountRupees: Number(e.target.value) })} />
               </Field>
-              <Field label="Assigned property" hint="A manager is bound to exactly one property">
+              <Field label="Assigned Property" hint="Manager will be restricted to this property only">
                 <Select value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })} required>
-                  <option value="" disabled>Select a property…</option>
+                  <option value="" disabled>Select assigned property…</option>
                   {properties?.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
@@ -751,41 +807,41 @@ function StaffSection() {
 
           <div className="flex justify-end gap-2 pt-4 border-t border-line">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={invite.isPending}>Invite</Button>
+            <Button type="submit" loading={invite.isPending}>Send Invitation</Button>
           </div>
         </form>
       </Modal>
 
       {/* Edit / Manage Access Modal */}
-      <Modal open={editOpen} onClose={() => { setEditOpen(false); setEditingStaff(null); }} title="Manage access details">
+      <Modal open={editOpen} onClose={() => { setEditOpen(false); setEditingStaff(null); }} title="Manage Access Details">
         {editingStaff && (
           <form onSubmit={(e) => { e.preventDefault(); updateStaff.mutate(); }} className="space-y-4">
-            <div className="bg-bg/40 p-3 rounded-lg border border-line text-xs text-ink-2 space-y-1">
-              <div><strong>Staff email:</strong> {editingStaff.email}</div>
-              <div><strong>Status:</strong> {editingStaff.is_active ? "Active" : "Suspended"}</div>
+            <div className="bg-bg p-3 rounded-xl border border-line text-xs space-y-1">
+              <div><span className="font-bold text-ink">Staff Email:</span> <span className="font-mono text-ink-2">{editingStaff.email}</span></div>
+              <div><span className="font-bold text-ink">Account Status:</span> <span className="font-bold text-emerald-700">{editingStaff.is_active ? "Active" : "Suspended"}</span></div>
             </div>
 
-            <Field label="Role">
+            <Field label="Role & Access Level">
               <Select value={editF.role} onChange={(e) => setEditF({ ...editF, role: e.target.value as Role })}>
-                <option value="property_manager">Property Manager (Locked to single property)</option>
-                <option value="org_owner">Co-owner (All properties + settings access)</option>
+                <option value="property_manager">Property Manager (Assigned to single property)</option>
+                <option value="org_owner">Owner (All properties &amp; full settings access)</option>
               </Select>
             </Field>
 
-            <Field label="Full name"><TextInput value={editF.full_name} onChange={(e) => setEditF({ ...editF, full_name: e.target.value })} required /></Field>
+            <Field label="Full Name"><TextInput value={editF.full_name} onChange={(e) => setEditF({ ...editF, full_name: e.target.value })} required /></Field>
             <Field label="Phone (WhatsApp)"><TextInput value={editF.phone} onChange={(e) => setEditF({ ...editF, phone: e.target.value })} /></Field>
-            <Field label="Reset password (Optional)" hint="Leave blank to keep the current password">
-              <TextInput value={editF.password} onChange={(e) => setEditF({ ...editF, password: e.target.value })} placeholder="Enter new password..." />
+            <Field label="Reset Password (Optional)" hint="Leave blank to keep existing password">
+              <TextInput value={editF.password} onChange={(e) => setEditF({ ...editF, password: e.target.value })} placeholder="Enter new password to reset..." />
             </Field>
 
             {editF.role === "property_manager" && (
               <>
-                <Field label="Discount limit (₹)" hint="Max discount vs default rate this manager may apply">
+                <Field label="Discount Limit (₹)" hint="Max discretionary discount manager can apply">
                   <TextInput type="number" value={editF.discountRupees} onChange={(e) => setEditF({ ...editF, discountRupees: Number(e.target.value) })} />
                 </Field>
-                <Field label="Assigned property" hint="A manager is bound to exactly one property">
+                <Field label="Assigned Property">
                   <Select value={editF.propertyId} onChange={(e) => setEditF({ ...editF, propertyId: e.target.value })} required>
-                    <option value="" disabled>Select a property…</option>
+                    <option value="" disabled>Select assigned property…</option>
                     {properties?.map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
@@ -800,7 +856,7 @@ function StaffSection() {
                   deleteStaff.mutate(editingStaff.id);
                 }
               }}>
-                Delete Staff
+                Delete Staff Member
               </Button>
               <div className="flex gap-2">
                 <Button type="button" variant="secondary" onClick={() => { setEditOpen(false); setEditingStaff(null); }}>Cancel</Button>

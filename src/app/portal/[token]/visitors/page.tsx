@@ -20,10 +20,16 @@ export default function PortalVisitorsPage() {
   const qc = useQueryClient();
   const { push } = useToast();
 
+  interface VisitorInput {
+    visitor_name: string;
+    phone: string;
+    relation: string;
+  }
+
   const [requestOpen, setRequestOpen] = useState(false);
-  const [visitorName, setVisitorName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [relation, setRelation] = useState("friend");
+  const [visitors, setVisitors] = useState<VisitorInput[]>([
+    { visitor_name: "", phone: "", relation: "friend" },
+  ]);
   const [visitType, setVisitType] = useState<"day_visit" | "overnight_stay">("day_visit");
   const [expectedArrival, setExpectedArrival] = useState(() => {
     const d = new Date();
@@ -56,14 +62,30 @@ export default function PortalVisitorsPage() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["portal-visitors", token] });
-      push("Visitor pass requested! Management will review shortly.");
+      push("Visitor passes requested! Management will review shortly.");
       setRequestOpen(false);
-      setVisitorName("");
-      setPhone("");
+      setVisitors([{ visitor_name: "", phone: "", relation: "friend" }]);
       setNotes("");
     },
     onError: (err: Error) => push(err.message, "error"),
   });
+
+  const handleAddVisitorRow = () => {
+    setVisitors((prev) => [...prev, { visitor_name: "", phone: "", relation: "friend" }]);
+  };
+
+  const handleRemoveVisitorRow = (idx: number) => {
+    if (visitors.length <= 1) return;
+    setVisitors((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleVisitorChange = (idx: number, field: keyof VisitorInput, value: string) => {
+    setVisitors((prev) => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], [field]: value };
+      return copy;
+    });
+  };
 
   if (profile && profile.has_visitors === false) {
     return (
@@ -193,14 +215,17 @@ export default function PortalVisitorsPage() {
       )}
 
       {/* Request Modal */}
-      <Modal open={requestOpen} onClose={() => setRequestOpen(false)} title="Request Visitor Gate Pass">
+      <Modal
+        open={requestOpen}
+        onClose={() => setRequestOpen(false)}
+        title="Request Visitor Gate Pass"
+        wide
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
             createPassMutation.mutate({
-              visitor_name: visitorName,
-              phone,
-              relation,
+              visitors,
               visit_type: visitType,
               expected_arrival: expectedArrival,
               expected_departure: expectedDeparture,
@@ -209,36 +234,86 @@ export default function PortalVisitorsPage() {
           }}
           className="space-y-4"
         >
-          <Field label="Visitor Full Name">
-            <TextInput
-              value={visitorName}
-              onChange={(e) => setVisitorName(e.target.value)}
-              placeholder="e.g. Rahul Sharma"
-              required
-            />
-          </Field>
+          {/* Visitors Section */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between border-b border-line pb-1.5">
+              <span className="text-xs font-bold text-ink uppercase tracking-wider">
+                Visitors ({visitors.length})
+              </span>
+              <button
+                type="button"
+                onClick={handleAddVisitorRow}
+                className="text-xs font-bold text-accent hover:text-accent-deep flex items-center gap-1 cursor-pointer"
+              >
+                + Add Another Visitor
+              </button>
+            </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Visitor Phone Number">
-              <TextInput
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="10-digit mobile"
-                required
-              />
-            </Field>
+            {visitors.map((v, idx) => (
+              <div
+                key={idx}
+                className="p-3.5 rounded-xl border border-line bg-bg/40 space-y-2.5 relative"
+              >
+                <div className="flex items-center justify-between text-xs font-bold text-ink-2">
+                  <span>Visitor #{idx + 1}</span>
+                  {visitors.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveVisitorRow(idx)}
+                      className="text-crit-text hover:underline text-[11px] font-semibold cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
 
-            <Field label="Relationship">
-              <Select value={relation} onChange={(e) => setRelation(e.target.value)}>
-                <option value="friend">Friend</option>
-                <option value="parent">Parent</option>
-                <option value="sibling">Sibling</option>
-                <option value="colleague">Colleague</option>
-                <option value="relative">Relative</option>
-                <option value="other">Other</option>
-              </Select>
-            </Field>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div>
+                    <label className="text-[11px] font-semibold text-ink-3">Full Name *</label>
+                    <TextInput
+                      value={v.visitor_name}
+                      onChange={(e) => handleVisitorChange(idx, "visitor_name", e.target.value)}
+                      placeholder="e.g. Rahul Sharma"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-semibold text-ink-3">Phone Number *</label>
+                    <TextInput
+                      type="tel"
+                      value={v.phone}
+                      onChange={(e) => handleVisitorChange(idx, "phone", e.target.value)}
+                      placeholder="10-digit mobile"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-semibold text-ink-3">Relationship</label>
+                    <Select
+                      value={v.relation}
+                      onChange={(e) => handleVisitorChange(idx, "relation", e.target.value)}
+                    >
+                      <option value="friend">Friend</option>
+                      <option value="parent">Parent</option>
+                      <option value="sibling">Sibling</option>
+                      <option value="colleague">Colleague</option>
+                      <option value="relative">Relative</option>
+                      <option value="other">Other</option>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              onClick={handleAddVisitorRow}
+              className="w-full py-2 border-2 border-dashed border-line hover:border-accent hover:text-accent rounded-xl text-xs font-bold text-ink-2 transition cursor-pointer"
+            >
+              + Add Another Visitor to this Pass
+            </button>
           </div>
 
           <Field label="Visit Type">
@@ -299,12 +374,12 @@ export default function PortalVisitorsPage() {
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-3">
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
             <Button type="button" variant="secondary" onClick={() => setRequestOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={createPassMutation.isPending}>
-              Submit Request
+              Submit Request ({visitors.length} {visitors.length === 1 ? "Visitor" : "Visitors"})
             </Button>
           </div>
         </form>

@@ -132,66 +132,66 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
       ],
     },
     {
-      title: "Spaces & People",
+      title: "PG & Tenants",
       items: [
         {
           href: "/properties",
-          label: "Properties & Beds",
+          label: "Rooms & Beds",
           icon: <Building2 className="w-4 h-4" />,
         },
         {
           href: "/tenants",
-          label: "Residents Directory",
+          label: "Tenants",
           icon: <Users className="w-4 h-4" />,
         },
         {
           href: "/leads",
-          label: "Leads & Bookings",
+          label: "Inquiries & Bookings",
           icon: <Target className="w-4 h-4" />,
         },
       ],
     },
     {
-      title: "Finance & Accounts",
+      title: "Money & Bills",
       items: [
         {
           href: "/billing",
-          label: "Billing & Invoices",
+          label: "Rent Bills",
           icon: <CreditCard className="w-4 h-4" />,
         },
         {
           href: "/expenses",
-          label: "Expenses & Cashflow",
+          label: "Expenses",
           icon: <Receipt className="w-4 h-4" />,
         },
         {
           href: "/reports",
-          label: "P&L & Analytics",
+          label: "Income & Reports",
           icon: <TrendingUp className="w-4 h-4" />,
         },
       ],
     },
     {
-      title: "Operations & Community",
+      title: "Daily Services",
       items: [
         {
           href: "/mess",
-          label: "Mess & Meals",
+          label: "Food & Meals",
           icon: <Utensils className="w-4 h-4" />,
         },
         {
           href: "/visitors",
-          label: "Visitor Gate Desk",
+          label: "Visitors",
           icon: <UserCheck className="w-4 h-4" />,
         },
         {
           href: "/complaints",
-          label: "Maintenance Desk",
+          label: "Complaints & Repairs",
           icon: <Wrench className="w-4 h-4" />,
         },
         {
           href: "/whatsapp",
-          label: "WhatsApp Hub",
+          label: "WhatsApp Messages",
           icon: <WhatsAppIcon className="w-4 h-4 text-emerald-600" />,
           badge: "Live",
         },
@@ -202,7 +202,7 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
       items: [
         {
           href: "/settings",
-          label: "Settings & Staff",
+          label: "Settings & Team",
           icon: <Settings className="w-4 h-4" />,
           ownerOnly: true,
         },
@@ -213,17 +213,17 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
   // Search shortcuts list
   const SEARCH_ITEMS = [
     { title: "Dashboard Overview", href: "/dashboard", section: "Navigation", icon: <LayoutDashboard className="w-4 h-4" /> },
-    { title: "Residents Directory", href: "/tenants", section: "Navigation", icon: <Users className="w-4 h-4" /> },
-    { title: "Onboard New Resident", href: "/tenants/onboard", section: "Quick Action", icon: <UserPlus className="w-4 h-4 text-accent" /> },
-    { title: "Properties & Floor Plan", href: "/properties", section: "Navigation", icon: <Building2 className="w-4 h-4" /> },
-    { title: "Billing & Invoices", href: "/billing", section: "Navigation", icon: <CreditCard className="w-4 h-4" /> },
-    { title: "Record Expense", href: "/expenses", section: "Quick Action", icon: <Receipt className="w-4 h-4 text-amber-600" /> },
-    { title: "WhatsApp Automation Hub", href: "/whatsapp", section: "Navigation", icon: <WhatsAppIcon className="w-4 h-4 text-emerald-600" /> },
-    { title: "Mess & Food Schedule", href: "/mess", section: "Navigation", icon: <Utensils className="w-4 h-4" /> },
-    { title: "Visitor Gate Passes", href: "/visitors", section: "Navigation", icon: <UserCheck className="w-4 h-4" /> },
-    { title: "Complaints & Helpdesk", href: "/complaints", section: "Navigation", icon: <Wrench className="w-4 h-4" /> },
-    { title: "Financial Reports & P&L", href: "/reports", section: "Navigation", icon: <TrendingUp className="w-4 h-4" /> },
-    { title: "Settings & Staff Access", href: "/settings", section: "Admin", icon: <Settings className="w-4 h-4" /> },
+    { title: "Tenants List", href: "/tenants", section: "Navigation", icon: <Users className="w-4 h-4" /> },
+    { title: "Add New Tenant", href: "/tenants/onboard", section: "Quick Action", icon: <UserPlus className="w-4 h-4 text-accent" /> },
+    { title: "Rooms & Beds Plan", href: "/properties", section: "Navigation", icon: <Building2 className="w-4 h-4" /> },
+    { title: "Rent Bills & Invoices", href: "/billing", section: "Navigation", icon: <CreditCard className="w-4 h-4" /> },
+    { title: "Add Expense", href: "/expenses", section: "Quick Action", icon: <Receipt className="w-4 h-4 text-amber-600" /> },
+    { title: "WhatsApp Messages", href: "/whatsapp", section: "Navigation", icon: <WhatsAppIcon className="w-4 h-4 text-emerald-600" /> },
+    { title: "Food & Meal Menu", href: "/mess", section: "Navigation", icon: <Utensils className="w-4 h-4" /> },
+    { title: "Visitor Entries", href: "/visitors", section: "Navigation", icon: <UserCheck className="w-4 h-4" /> },
+    { title: "Complaints & Repairs", href: "/complaints", section: "Navigation", icon: <Wrench className="w-4 h-4" /> },
+    { title: "Income & Financial Reports", href: "/reports", section: "Navigation", icon: <TrendingUp className="w-4 h-4" /> },
+    { title: "Settings & Team Access", href: "/settings", section: "Admin", icon: <Settings className="w-4 h-4" /> },
   ];
 
   const filteredSearch = SEARCH_ITEMS.filter(
@@ -338,13 +338,22 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
         {/* Global Top Navigation Bar */}
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-line bg-surface/90 px-4 md:px-6 backdrop-blur-md">
           {/* Left: Mobile Toggle & Breadcrumb/Branch Switcher */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               onClick={() => setMobileOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-line text-ink-2 hover:bg-surface-hover hover:text-ink md:hidden focus:outline-none"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-line text-ink-2 hover:bg-surface-hover hover:text-ink md:hidden focus:outline-none shrink-0"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
+            </button>
+
+            {/* Mobile Search Button */}
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-line text-ink-3 hover:bg-bg hover:text-ink sm:hidden shrink-0"
+              aria-label="Search"
+            >
+              <Search className="w-4 h-4" />
             </button>
 
             {/* Quick Property Filter Indicator */}
@@ -387,7 +396,7 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
               {quickActionOpen && (
                 <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-surface border border-line shadow-xl py-1.5 z-50 animate-fade-in text-xs">
                   <div className="px-3 py-1.5 text-[10px] font-bold text-ink-3 uppercase tracking-wider border-b border-line">
-                    Create New
+                    Quick Actions
                   </div>
                   <Link
                     href="/tenants/onboard"
@@ -398,8 +407,8 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
                       <UserPlus className="w-3.5 h-3.5" />
                     </div>
                     <div>
-                      <div>Onboard Resident</div>
-                      <div className="text-[10px] text-ink-3 font-normal">Add tenant &amp; allocate room</div>
+                      <div>Add New Tenant</div>
+                      <div className="text-[10px] text-ink-3 font-normal">Add details &amp; assign room</div>
                     </div>
                   </Link>
 
@@ -412,8 +421,8 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
                       <CreditCard className="w-3.5 h-3.5" />
                     </div>
                     <div>
-                      <div>Create Invoices</div>
-                      <div className="text-[10px] text-ink-3 font-normal">Run monthly billing sweep</div>
+                      <div>Create Rent Bills</div>
+                      <div className="text-[10px] text-ink-3 font-normal">Generate monthly bills</div>
                     </div>
                   </Link>
 
@@ -426,8 +435,8 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
                       <Receipt className="w-3.5 h-3.5" />
                     </div>
                     <div>
-                      <div>Record Expense</div>
-                      <div className="text-[10px] text-ink-3 font-normal">Log vendor &amp; maintenance costs</div>
+                      <div>Add Expense</div>
+                      <div className="text-[10px] text-ink-3 font-normal">Save repairs or daily costs</div>
                     </div>
                   </Link>
 
@@ -440,8 +449,8 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
                       <UserCheck className="w-3.5 h-3.5" />
                     </div>
                     <div>
-                      <div>Visitor Gate Pass</div>
-                      <div className="text-[10px] text-ink-3 font-normal">Issue entry pass for guest</div>
+                      <div>Add Visitor</div>
+                      <div className="text-[10px] text-ink-3 font-normal">Create entry pass for guest</div>
                     </div>
                   </Link>
 
@@ -456,8 +465,8 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
                       <WhatsAppIcon className="w-3.5 h-3.5" />
                     </div>
                     <div>
-                      <div>WhatsApp Broadcast</div>
-                      <div className="text-[10px] text-ink-3 font-normal">Mass alert to all residents</div>
+                      <div>WhatsApp Message</div>
+                      <div className="text-[10px] text-ink-3 font-normal">Send message to tenants</div>
                     </div>
                   </Link>
                 </div>
@@ -468,7 +477,7 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
             <Link
               href="/whatsapp"
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-800 px-2.5 py-1.5 text-xs font-bold transition shadow-2xs"
-              title="Open WhatsApp Command Hub"
+              title="Open WhatsApp Messages"
             >
               <WhatsAppIcon className="w-3.5 h-3.5 text-[#25D366]" />
               <span className="hidden md:inline text-[11px]">WhatsApp</span>
@@ -504,7 +513,7 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
                       className="flex items-center gap-2 px-3 py-2 hover:bg-surface-hover text-ink font-semibold"
                     >
                       <Settings className="w-3.5 h-3.5 text-ink-3" />
-                      Settings &amp; Staff
+                      Settings &amp; Team
                     </Link>
                   )}
 
@@ -525,18 +534,18 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
         </header>
 
         {/* Page Content Viewport with mobile bottom bar clearance */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 pb-20 md:pb-8">
+        <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 md:p-8 pb-24 md:pb-8">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
 
         {/* Mobile Sticky Bottom App Navigation Bar (Visible only on mobile/tablet) */}
         <nav
           aria-label="Mobile Bottom App Bar"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface/95 backdrop-blur-lg border-t border-line px-2 py-1 flex items-center justify-around shadow-lg"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface/95 backdrop-blur-lg border-t border-line px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-lg"
         >
           <Link
             href="/dashboard"
-            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition ${
+            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition active:scale-95 ${
               pathname === "/dashboard" ? "text-accent font-bold" : "text-ink-3 hover:text-ink"
             }`}
           >
@@ -546,27 +555,27 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
 
           <Link
             href="/tenants"
-            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition ${
+            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition active:scale-95 ${
               pathname.startsWith("/tenants") ? "text-accent font-bold" : "text-ink-3 hover:text-ink"
             }`}
           >
             <Users className="w-5 h-5" />
-            <span className="text-[10px]">Residents</span>
+            <span className="text-[10px]">Tenants</span>
           </Link>
 
           <Link
             href="/billing"
-            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition ${
+            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition active:scale-95 ${
               pathname.startsWith("/billing") ? "text-accent font-bold" : "text-ink-3 hover:text-ink"
             }`}
           >
             <CreditCard className="w-5 h-5" />
-            <span className="text-[10px]">Invoices</span>
+            <span className="text-[10px]">Bills</span>
           </Link>
 
           <Link
             href="/whatsapp"
-            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition ${
+            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl transition active:scale-95 ${
               pathname.startsWith("/whatsapp") ? "text-emerald-600 font-bold" : "text-ink-3 hover:text-ink"
             }`}
           >
@@ -576,7 +585,7 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
 
           <button
             onClick={() => setMobileOpen(true)}
-            className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-ink-3 hover:text-ink transition"
+            className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-ink-3 hover:text-ink transition active:scale-95"
           >
             <Menu className="w-5 h-5" />
             <span className="text-[10px]">More</span>

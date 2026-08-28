@@ -8,6 +8,8 @@ import { parseBody } from "@/lib/server/http/body";
 import { BadRequest, Forbidden, NotFound, json } from "@/lib/server/http/errors";
 import { orgRoute } from "@/lib/server/http/handler";
 import { recordAudit } from "@/lib/server/services/audit";
+import { sendStaffCredentialsEmail } from "@/lib/server/services/email";
+import { sendStaffCredentialsWhatsApp } from "@/lib/server/services/whatsapp";
 
 export const runtime = "nodejs";
 
@@ -69,6 +71,45 @@ export const PATCH = orgRoute("managers:update", async ({ req, params, principal
     .where(and(eq(userAccount.id, id), eq(userAccount.orgId, principal.orgId!)))
     .returning();
 
+  let waLink: string | null = null;
+  let emailSent = false;
+
+  // If password was updated, send new credentials notification
+  if (body.password) {
+    let propName: string | null = null;
+    if (updated.propertyId) {
+      const [p] = await tx.select().from(property).where(eq(property.id, updated.propertyId)).limit(1);
+      propName = p?.name ?? null;
+    }
+
+    const roleTitle = updated.role === "org_owner" ? "Co-Owner / Owner" : "Property Manager";
+
+    const emailRes = await sendStaffCredentialsEmail(tx, {
+      orgId: principal.orgId!,
+      recipientName: updated.fullName,
+      recipientEmail: updated.email,
+      recipientPhone: updated.phone,
+      password: body.password,
+      role: updated.role,
+      roleTitle,
+      propertyName: propName,
+    });
+    emailSent = emailRes.success;
+
+    if (updated.phone && updated.phone.trim()) {
+      const waRes = await sendStaffCredentialsWhatsApp(tx, principal.orgId!, {
+        recipientName: updated.fullName,
+        recipientPhone: updated.phone,
+        recipientEmail: updated.email,
+        password: body.password,
+        role: updated.role,
+        roleTitle,
+        propertyName: propName,
+      });
+      waLink = waRes.waLink;
+    }
+  }
+
   await recordAudit(tx, principal, "staff.update", "user", id, staff, body);
 
   return json({
@@ -80,6 +121,8 @@ export const PATCH = orgRoute("managers:update", async ({ req, params, principal
     is_active: updated.isActive,
     discount_limit_paise: updated.discountLimitPaise,
     property_id: updated.propertyId,
+    wa_link: waLink,
+    email_sent: emailSent,
   });
 });
 

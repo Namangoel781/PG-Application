@@ -55,26 +55,26 @@ export default function ExecutiveDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Top Welcome Header & Property Switcher */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-ink tracking-tight">
-            Executive Control Center
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            Dashboard
           </h1>
-          <p className="text-sm text-ink-2">
+          <p className="text-xs sm:text-sm text-ink-2">
             {isManager
-              ? "Real-time metrics for your assigned property."
-              : "Portfolio performance, cash flow, occupancy, and operations at a glance."}
+              ? "See your rent collected, expenses, and rooms for this PG."
+              : "See your total rent collected, expenses, occupied beds, and daily activity."}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           {!isManager && properties && properties.length > 1 && (
-            <div className="w-52">
+            <div className="w-full sm:w-52">
               <Select
                 value={selectedPropertyId}
                 onChange={(e) => setSelectedPropertyId(e.target.value)}
               >
-                <option value="">All Properties ({properties.length})</option>
+                <option value="">All PGs ({properties.length})</option>
                 {properties.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -84,51 +84,51 @@ export default function ExecutiveDashboardPage() {
             </div>
           )}
 
-          <Link href="/tenants/onboard">
-            <Button className="gap-1.5 shadow-sm">
+          <Link href="/tenants/onboard" className="w-full sm:w-auto">
+            <Button className="w-full sm:w-auto gap-1.5 shadow-sm justify-center">
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Onboard Resident</span>
+              <span>Add Tenant</span>
             </Button>
           </Link>
         </div>
       </div>
 
       {/* Quick Action Shortcuts Bar */}
-      <div className="flex flex-wrap gap-2.5 items-center">
-        <Link href="/mess">
-          <Button variant="secondary" size="sm" className="gap-1.5">
+      <div className="flex gap-2 items-center overflow-x-auto pb-1 no-scrollbar sm:flex-wrap">
+        <Link href="/mess" className="shrink-0">
+          <Button variant="secondary" size="sm" className="gap-1.5 text-xs">
             <Utensils className="w-3.5 h-3.5 text-rose-500" />
-            <span>Kitchen Headcount</span>
+            <span>Food &amp; Meals</span>
           </Button>
         </Link>
-        <Link href="/visitors">
-          <Button variant="secondary" size="sm" className="gap-1.5">
+        <Link href="/visitors" className="shrink-0">
+          <Button variant="secondary" size="sm" className="gap-1.5 text-xs">
             <UserCheck className="w-3.5 h-3.5 text-violet-500" />
-            <span>Visitor Passes</span>
+            <span>Visitors</span>
           </Button>
         </Link>
-        <Link href="/billing">
-          <Button variant="secondary" size="sm" className="gap-1.5">
+        <Link href="/billing" className="shrink-0">
+          <Button variant="secondary" size="sm" className="gap-1.5 text-xs">
             <CreditCard className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Invoices &amp; Ledger</span>
+            <span>Rent Bills</span>
           </Button>
         </Link>
-        <Link href="/expenses">
-          <Button variant="secondary" size="sm" className="gap-1.5">
+        <Link href="/expenses" className="shrink-0">
+          <Button variant="secondary" size="sm" className="gap-1.5 text-xs">
             <Receipt className="w-3.5 h-3.5 text-amber-500" />
-            <span>Record Expense</span>
+            <span>Add Expense</span>
           </Button>
         </Link>
-        <Link href="/complaints">
-          <Button variant="secondary" size="sm" className="gap-1.5">
+        <Link href="/complaints" className="shrink-0">
+          <Button variant="secondary" size="sm" className="gap-1.5 text-xs">
             <Wrench className="w-3.5 h-3.5 text-orange-500" />
-            <span>Complaints Desk</span>
+            <span>Complaints</span>
           </Button>
         </Link>
-        <Link href="/leads">
-          <Button variant="secondary" size="sm" className="gap-1.5">
+        <Link href="/leads" className="shrink-0">
+          <Button variant="secondary" size="sm" className="gap-1.5 text-xs">
             <Target className="w-3.5 h-3.5 text-blue-500" />
-            <span>Lead Pipeline</span>
+            <span>Inquiries</span>
           </Button>
         </Link>
       </div>
@@ -143,42 +143,42 @@ export default function ExecutiveDashboardPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* 1. Net Operating Income (NOI) */}
+          {/* 1. Net Profit */}
           <Card className="p-5 border border-line hover:border-accent/40 transition">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-3">
-              <span>Net Operating Income</span>
+              <span>Net Profit</span>
               <span className="text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded text-[10px]">
-                NOI
+                Income
               </span>
             </div>
             <div className={`mt-2 font-mono text-2xl font-extrabold ${fin && fin.net_operating_income_paise >= 0 ? "text-emerald-700" : "text-crit-text"}`}>
               {fin ? formatMoney(fin.net_operating_income_paise) : "₹0"}
             </div>
             <div className="mt-2 text-xs text-ink-3">
-              Collections minus Operating Expenses
+              Rent collected minus expenses
             </div>
           </Card>
 
           {/* 2. Total Collected & Efficiency */}
           <Card className="p-5 border border-line hover:border-accent/40 transition">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-3">
-              <span>Collections</span>
+              <span>Rent Collected</span>
               <span className="text-accent-deep bg-accent-soft px-1.5 py-0.5 rounded text-[10px] font-bold">
-                {fin?.collection_pct ?? 0}% Rate
+                {fin?.collection_pct ?? 0}% Paid
               </span>
             </div>
             <div className="mt-2 font-mono text-2xl font-extrabold text-ink">
               {fin ? formatMoney(fin.collected_paise) : "₹0"}
             </div>
             <div className="mt-2 text-xs text-ink-3">
-              of {fin ? formatMoney(fin.billed_paise) : "₹0"} billed
+              of {fin ? formatMoney(fin.billed_paise) : "₹0"} total billed
             </div>
           </Card>
 
-          {/* 3. Operating Expenses */}
+          {/* 3. Total Expenses */}
           <Card className="p-5 border border-line hover:border-accent/40 transition">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-3">
-              <span>Operating Expenses</span>
+              <span>Total Expenses</span>
               <Link href="/expenses" className="text-accent-deep hover:underline text-[10px]">
                 View all →
               </Link>
@@ -187,23 +187,23 @@ export default function ExecutiveDashboardPage() {
               {fin ? formatMoney(fin.expenses_paise) : "₹0"}
             </div>
             <div className="mt-2 text-xs text-ink-3">
-              Maintenance, Utilities &amp; Salaries
+              Repairs, electricity &amp; staff
             </div>
           </Card>
 
-          {/* 4. Total Portfolio Occupancy */}
+          {/* 4. Total Beds Occupied */}
           <Card className="p-5 border border-line hover:border-accent/40 transition">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-3">
-              <span>Portfolio Occupancy</span>
+              <span>Occupied Beds</span>
               <span className="text-accent-deep bg-accent-soft px-1.5 py-0.5 rounded text-[10px] font-bold">
-                {occ?.occupancy_pct ?? 0}%
+                {occ?.occupancy_pct ?? 0}% Full
               </span>
             </div>
             <div className="mt-2 font-mono text-2xl font-extrabold text-ink">
               {(occ?.occupied_beds ?? 0) + (occ?.notice_beds ?? 0)} / {occ?.total_beds ?? 0}
             </div>
             <div className="mt-2 text-xs text-ink-3">
-              {occ?.vacant_beds ?? 0} vacant beds ready to fill
+              {occ?.vacant_beds ?? 0} empty beds available
             </div>
           </Card>
         </div>
@@ -215,12 +215,12 @@ export default function ExecutiveDashboardPage() {
         <Card className="p-5 lg:col-span-2 border border-line space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-ink">Bed Occupancy Breakdown</h2>
-              <p className="text-xs text-ink-3">Live capacity status across properties.</p>
+              <h2 className="text-base font-bold text-ink">Room &amp; Bed Status</h2>
+              <p className="text-xs text-ink-3">Current occupancy across all rooms.</p>
             </div>
             <Link href="/properties">
               <Button variant="secondary" size="sm">
-                Open Bed Grid
+                View Rooms &amp; Beds
               </Button>
             </Link>
           </div>
@@ -266,7 +266,7 @@ export default function ExecutiveDashboardPage() {
             <div className="p-3 rounded-lg border border-line bg-bg/20">
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shrink-0" />
-                <span>On Notice</span>
+                <span>Leaving Soon</span>
               </div>
               <div className="mt-1 font-mono text-lg font-bold text-amber-700">{occ?.notice_beds ?? 0}</div>
             </div>
@@ -274,7 +274,7 @@ export default function ExecutiveDashboardPage() {
             <div className="p-3 rounded-lg border border-line bg-bg/20">
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <span className="h-2.5 w-2.5 rounded-full bg-indigo-300 shrink-0" />
-                <span>Vacant</span>
+                <span>Empty / Free</span>
               </div>
               <div className="mt-1 font-mono text-lg font-bold text-indigo-700">{occ?.vacant_beds ?? 0}</div>
             </div>
@@ -282,41 +282,41 @@ export default function ExecutiveDashboardPage() {
             <div className="p-3 rounded-lg border border-line bg-bg/20">
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-400 shrink-0" />
-                <span>Blocked</span>
+                <span>Reserved / Blocked</span>
               </div>
               <div className="mt-1 font-mono text-lg font-bold text-rose-700">{occ?.blocked_beds ?? 0}</div>
             </div>
           </div>
         </Card>
 
-        {/* Aging Dues Radar (1 col) */}
+        {/* Unpaid Rent (1 col) */}
         <Card className="p-5 border border-line space-y-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-ink">Overdue Rent Radar</h2>
+              <h2 className="text-base font-bold text-ink">Unpaid Rent</h2>
               <span className="text-[11px] font-bold text-crit-text bg-crit-bg px-2 py-0.5 rounded-full">
-                {dues?.overdue_count ?? 0} Overdue
+                {dues?.overdue_count ?? 0} Unpaid
               </span>
             </div>
-            <p className="text-xs text-ink-3 mt-1">Pending payments grouped by aging window.</p>
+            <p className="text-xs text-ink-3 mt-1">Pending payments grouped by days late.</p>
 
             <div className="mt-4 space-y-2.5">
               <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-bg/40 border border-line/60">
-                <span className="font-medium text-ink-2">1 – 7 Days Overdue</span>
+                <span className="font-medium text-ink-2">1 to 7 Days Late</span>
                 <span className="font-mono font-bold text-ink">
                   {dues ? formatMoney(dues.days_1_7_paise) : "₹0"}
                 </span>
               </div>
 
               <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-amber-50/40 border border-amber-200/60">
-                <span className="font-medium text-amber-800">8 – 30 Days Overdue</span>
+                <span className="font-medium text-amber-800">8 to 30 Days Late</span>
                 <span className="font-mono font-bold text-amber-800">
                   {dues ? formatMoney(dues.days_8_30_paise) : "₹0"}
                 </span>
               </div>
 
               <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-rose-50/50 border border-rose-200/60">
-                <span className="font-medium text-rose-800">30+ Days Critical</span>
+                <span className="font-medium text-rose-800">More than 30 Days Late</span>
                 <span className="font-mono font-bold text-rose-800">
                   {dues ? formatMoney(dues.days_30_plus_paise) : "₹0"}
                 </span>
@@ -327,7 +327,7 @@ export default function ExecutiveDashboardPage() {
           <div className="pt-3 border-t border-line">
             <Link href="/billing">
               <Button variant="secondary" size="sm" className="w-full">
-                Nudge &amp; Collect in Billing →
+                View &amp; Send Reminders →
               </Button>
             </Link>
           </div>
@@ -338,25 +338,25 @@ export default function ExecutiveDashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Properties Grid (2 cols) */}
         <div className="lg:col-span-2 space-y-4">
-          <h2 className="text-base font-bold text-ink">Properties Overview</h2>
+          <h2 className="text-base font-bold text-ink">Your PG Buildings</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {analytics?.property_breakdown.map((p) => (
               <Link key={p.id} href={`/properties/${p.id}`}>
                 <Card className="p-4 border border-line hover:border-accent group transition cursor-pointer flex flex-col justify-between h-full">
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="caps-label text-accent-deep">Property</span>
-                      <span className="text-xs font-bold text-ink">{p.occupancy_pct}% Occupied</span>
+                      <span className="caps-label text-accent-deep">PG Building</span>
+                      <span className="text-xs font-bold text-ink">{p.occupancy_pct}% Full</span>
                     </div>
                     <h3 className="mt-1 text-base font-bold text-ink">{p.name}</h3>
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-line/60 flex items-center justify-between text-xs">
                     <span className="text-ink-2">
-                      <strong>{p.occupied_beds}</strong> occupied · <strong>{p.vacant_beds}</strong> vacant
+                      <strong>{p.occupied_beds}</strong> occupied · <strong>{p.vacant_beds}</strong> free
                     </span>
                     <span className="font-semibold text-accent-deep group-hover:translate-x-0.5 transition-transform">
-                      View beds →
+                      View rooms →
                     </span>
                   </div>
                 </Card>

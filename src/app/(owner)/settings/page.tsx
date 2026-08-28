@@ -171,20 +171,38 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-ink">Settings &amp; Configuration</h1>
-        <p className="text-xs font-medium text-ink-2 mt-0.5">
-          Manage your organisation profile, taxation, payment collections, and team access permissions.
-        </p>
+      {/* Main Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-line/80">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-accent-soft text-accent-deep border border-accent/30 shadow-2xs flex items-center justify-center shrink-0">
+            <span className="text-xl">⚙️</span>
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-extrabold tracking-tight text-ink">Settings &amp; Configuration</h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-accent-soft text-accent-deep border border-accent/30 shadow-2xs">
+                Admin Control
+              </span>
+            </div>
+            <p className="text-xs font-medium text-ink-2 mt-0.5">
+              Manage your organisation profile, taxation, payment collections, and team access permissions.
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Payments */}
-      <Card className="p-5 space-y-3">
-        <div>
-          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Payment Collections &amp; Gateway</h2>
-          <p className="text-xs font-medium text-ink-2 mt-0.5">
-            Configure direct UPI handle and dynamic payment QR for resident collections.
-          </p>
+      <Card className="p-5 space-y-4">
+        <div className="border-b border-line/60 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 text-sm border border-emerald-200/80 shadow-2xs font-bold">💳</span>
+            <div>
+              <h2 className="text-sm font-extrabold text-ink tracking-tight">Payment Collections &amp; Gateway</h2>
+              <p className="text-xs font-medium text-ink-2 mt-0.5">
+                Configure direct UPI handle and dynamic payment QR for resident collections.
+              </p>
+            </div>
+          </div>
         </div>
         <Field label="Owner UPI VPA" hint="Shown on resident pay screen (e.g. yourname@okhdfcbank)">
           <TextInput
@@ -201,12 +219,17 @@ export default function SettingsPage() {
       </Card>
 
       {/* Invoice rules */}
-      <Card className="p-5 space-y-3">
-        <div>
-          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Automated Invoicing Rules</h2>
-          <p className="text-xs font-medium text-ink-2 mt-0.5">
-            Set billing generation cycles, default payment due windows, and pro-rata calculation method.
-          </p>
+      <Card className="p-5 space-y-4">
+        <div className="border-b border-line/60 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-700 text-sm border border-blue-200/80 shadow-2xs font-bold">🧾</span>
+            <div>
+              <h2 className="text-sm font-extrabold text-ink tracking-tight">Automated Invoicing Rules</h2>
+              <p className="text-xs font-medium text-ink-2 mt-0.5">
+                Set billing generation cycles, default payment due windows, and pro-rata calculation method.
+              </p>
+            </div>
+          </div>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Invoice Generation Day" hint="Day of month to generate bills (1–28)">
@@ -254,12 +277,17 @@ export default function SettingsPage() {
       </Card>
 
       {/* GST & Taxation */}
-      <Card className="p-5 space-y-3">
-        <div>
-          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">GST &amp; Tax Compliance</h2>
-          <p className="text-xs font-medium text-ink-2 mt-0.5">
-            Configure GST rates and GSTIN to print on tenant tax invoices.
-          </p>
+      <Card className="p-5 space-y-4">
+        <div className="border-b border-line/60 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-purple-700 text-sm border border-purple-200/80 shadow-2xs font-bold">🏛️</span>
+            <div>
+              <h2 className="text-sm font-extrabold text-ink tracking-tight">GST &amp; Tax Compliance</h2>
+              <p className="text-xs font-medium text-ink-2 mt-0.5">
+                Configure GST rates and GSTIN to print on tenant tax invoices.
+              </p>
+            </div>
+          </div>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="GST Rate (%)" hint="e.g. 12 or 18">
@@ -306,11 +334,16 @@ export default function SettingsPage() {
 
       {/* Business & legal details */}
       <Card className="p-5 space-y-4">
-        <div>
-          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Business &amp; Legal Details</h2>
-          <p className="text-xs font-medium text-ink-2 mt-0.5">
-            Organisation brand name, registered company details, and bank accounts for invoices &amp; records.
-          </p>
+        <div className="border-b border-line/60 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-700 text-sm border border-amber-200/80 shadow-2xs font-bold">🏢</span>
+            <div>
+              <h2 className="text-sm font-extrabold text-ink tracking-tight">Business &amp; Legal Details</h2>
+              <p className="text-xs font-medium text-ink-2 mt-0.5">
+                Organisation brand name, registered company details, and bank accounts for invoices &amp; records.
+              </p>
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -344,15 +377,18 @@ export default function SettingsPage() {
           </Field>
         </div>
 
-        <div className="border-t border-line pt-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-xs font-bold text-ink uppercase tracking-wider">Bank Accounts</h3>
-            <p className="text-[11px] font-medium text-ink-2">Accounts printed on invoices for direct IMPS/NEFT transfers.</p>
+        <div className="border-t border-line/80 pt-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-50 text-indigo-700 text-xs border border-indigo-200/80 font-bold shadow-2xs">🏦</span>
+            <div>
+              <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">Bank Accounts</h3>
+              <p className="text-[11px] font-medium text-ink-2">Accounts printed on invoices for direct IMPS/NEFT transfers.</p>
+            </div>
           </div>
           <Button
             type="button"
             variant="secondary"
-            className="text-xs py-1 px-3 min-h-0 font-bold"
+            className="text-xs py-1 px-3 min-h-0 font-bold bg-surface-hover hover:bg-bg border-line"
             onClick={() => {
               setEditingAccount(null);
               setModalOpen(true);
@@ -372,9 +408,8 @@ export default function SettingsPage() {
             {bd.bank_accounts.map((acc: BankAccount) => (
               <div
                 key={acc.id}
-                className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
-                  acc.is_primary ? "border-accent bg-accent-soft/20 shadow-2xs" : "border-line bg-surface"
-                }`}
+                className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${acc.is_primary ? "border-accent bg-accent-soft/20 shadow-2xs" : "border-line bg-surface"
+                  }`}
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -439,11 +474,16 @@ export default function SettingsPage() {
 
       {/* Rent agreement defaults */}
       <Card className="p-5 space-y-4">
-        <div>
-          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Default Tenancy &amp; Agreement Terms</h2>
-          <p className="text-xs font-medium text-ink-2 mt-0.5">
-            Default policy terms and legal jurisdiction auto-filled into digital rent agreements.
-          </p>
+        <div className="border-b border-line/60 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-50 text-rose-700 text-sm border border-rose-200/80 shadow-2xs font-bold">📄</span>
+            <div>
+              <h2 className="text-sm font-extrabold text-ink tracking-tight">Default Tenancy &amp; Agreement Terms</h2>
+              <p className="text-xs font-medium text-ink-2 mt-0.5">
+                Default policy terms and legal jurisdiction auto-filled into digital rent agreements.
+              </p>
+            </div>
+          </div>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Owner Govt ID" hint="Aadhaar / PAN shown on agreements">
@@ -606,6 +646,14 @@ function StaffSection() {
   const [open, setOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
+  const [successDelivery, setSuccessDelivery] = useState<{
+    name: string;
+    email: string;
+    phone?: string | null;
+    wa_link?: string | null;
+    email_sent?: boolean;
+    roleTitle: string;
+  } | null>(null);
 
   const { data: staff } = useQuery({ queryKey: ["staff"], queryFn: () => api<Staff[]>("/settings/staff") });
   const { data: properties } = useQuery({ queryKey: ["properties"], queryFn: () => api<Property[]>("/properties") });
@@ -617,58 +665,88 @@ function StaffSection() {
     phone: "",
     discountRupees: 1000,
     propertyId: "",
-    role: "property_manager" as Role,
+    roleType: "property_manager" as "property_manager" | "co_owner" | "org_owner",
   });
 
   const [editF, setEditF] = useState({
     id: "",
     full_name: "",
     phone: "",
-    role: "property_manager" as Role,
+    roleType: "property_manager" as "property_manager" | "co_owner" | "org_owner",
     propertyId: "",
     discountRupees: 1000,
     password: "",
   });
 
+  const getResolvedRole = (roleType: "property_manager" | "co_owner" | "org_owner"): { role: Role; role_title: string } => {
+    if (roleType === "co_owner") return { role: "org_owner", role_title: "Co-Owner" };
+    if (roleType === "org_owner") return { role: "org_owner", role_title: "Owner" };
+    return { role: "property_manager", role_title: "Property Manager" };
+  };
+
   const invite = useMutation({
-    mutationFn: () =>
-      api<Staff>("/settings/staff", {
+    mutationFn: () => {
+      const { role, role_title } = getResolvedRole(f.roleType);
+      return api<Staff>("/settings/staff", {
         method: "POST",
         body: {
           email: f.email,
           password: f.password,
           full_name: f.full_name,
           phone: f.phone || null,
-          role: f.role,
-          property_id: f.role === "org_owner" ? null : f.propertyId,
-          discount_limit_paise: f.role === "org_owner" ? 0 : rupeesToPaise(f.discountRupees),
+          role,
+          role_title,
+          property_id: role === "org_owner" ? null : f.propertyId,
+          discount_limit_paise: role === "org_owner" ? 0 : rupeesToPaise(f.discountRupees),
         },
-      }),
-    onSuccess: () => {
+      });
+    },
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["staff"] });
-      push(`Invited ${f.full_name}`);
+      const { role_title } = getResolvedRole(f.roleType);
+      push(`Invited ${f.full_name} as ${role_title}! Credentials dispatched.`);
+      setSuccessDelivery({
+        name: f.full_name,
+        email: f.email,
+        phone: f.phone,
+        wa_link: res.wa_link,
+        email_sent: res.email_sent,
+        roleTitle: role_title,
+      });
       setOpen(false);
-      setF({ email: "", password: "", full_name: "", phone: "", discountRupees: 1000, propertyId: "", role: "property_manager" });
+      setF({ email: "", password: "", full_name: "", phone: "", discountRupees: 1000, propertyId: "", roleType: "property_manager" });
     },
     onError: (e: Error) => push(e.message, "error"),
   });
 
   const updateStaff = useMutation({
-    mutationFn: () =>
-      api<Staff>(`/settings/staff/${editF.id}`, {
+    mutationFn: () => {
+      const { role, role_title } = getResolvedRole(editF.roleType);
+      return api<Staff>(`/settings/staff/${editF.id}`, {
         method: "PATCH",
         body: {
           full_name: editF.full_name,
           phone: editF.phone || null,
-          role: editF.role,
-          property_id: editF.role === "org_owner" ? null : editF.propertyId,
-          discount_limit_paise: editF.role === "org_owner" ? 0 : rupeesToPaise(editF.discountRupees),
+          role,
+          property_id: role === "org_owner" ? null : editF.propertyId,
+          discount_limit_paise: role === "org_owner" ? 0 : rupeesToPaise(editF.discountRupees),
           password: editF.password || undefined,
         },
-      }),
-    onSuccess: () => {
+      });
+    },
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["staff"] });
       push(`Updated details for ${editF.full_name}`);
+      if (editF.password && res.wa_link) {
+        setSuccessDelivery({
+          name: editF.full_name,
+          email: editingStaff?.email || "",
+          phone: editF.phone,
+          wa_link: res.wa_link,
+          email_sent: res.email_sent,
+          roleTitle: getResolvedRole(editF.roleType).role_title,
+        });
+      }
       setEditOpen(false);
       setEditingStaff(null);
     },
@@ -695,7 +773,7 @@ function StaffSection() {
       id: s.id,
       full_name: s.full_name,
       phone: s.phone || "",
-      role: s.role,
+      roleType: s.role === "org_owner" ? "org_owner" : "property_manager",
       propertyId: s.property_id || "",
       discountRupees: paiseToRupees(s.discount_limit_paise),
       password: "",
@@ -707,20 +785,63 @@ function StaffSection() {
 
   return (
     <Card className="p-5 space-y-4">
-      <div className="flex items-center justify-between border-b border-line pb-3">
-        <div>
-          <h2 className="text-sm font-bold text-ink uppercase tracking-wider">Staff &amp; Owners Team</h2>
-          <p className="text-xs font-medium text-ink-2 mt-0.5">
-            Manage admin users, property managers, and discount authorization limits.
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-line/80 pb-3.5 gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 text-base border border-indigo-200/80 shadow-2xs font-bold shrink-0">👥</span>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-extrabold text-ink tracking-tight">Team &amp; Staff</h2>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-2xs">
+                {staff?.length || 0} Members
+              </span>
+            </div>
+            <p className="text-xs font-medium text-ink-2 mt-0.5">
+              Manage owners, co-owners, and managers who can access this app.
+            </p>
+          </div>
         </div>
-        <Button variant="secondary" onClick={() => setOpen(true)} className="font-bold text-xs">
-          + Invite Member
+        <Button variant="secondary" onClick={() => setOpen(true)} className="font-bold text-xs bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 shrink-0">
+          + Add Team Member
         </Button>
       </div>
 
+      {/* Success Notification Banner for recent credential dispatch */}
+      {successDelivery && (
+        <div className="p-4 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
+          <div className="text-xs space-y-0.5">
+            <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+              <span>✅ Login details sent to {successDelivery.name} ({successDelivery.roleTitle})</span>
+            </div>
+            <div className="text-emerald-800">
+              Email sent to <span className="font-mono font-semibold">{successDelivery.email}</span>
+              {successDelivery.phone && (
+                <span> and WhatsApp sent to <span className="font-mono font-semibold">{successDelivery.phone}</span></span>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {successDelivery.wa_link && (
+              <a
+                href={successDelivery.wa_link}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg shadow-2xs transition"
+              >
+                <span>💬 Open WhatsApp</span>
+              </a>
+            )}
+            <button
+              onClick={() => setSuccessDelivery(null)}
+              className="text-xs text-emerald-700 hover:text-emerald-900 font-bold px-2 py-1"
+            >
+              ✕ Close
+            </button>
+          </div>
+        </div>
+      )}
+
       {!staff || staff.length === 0 ? (
-        <p className="text-sm text-ink-2 font-medium py-4 text-center">No staff members configured yet.</p>
+        <p className="text-sm text-ink-2 font-medium py-4 text-center">No team members added yet.</p>
       ) : (
         <div className="divide-y divide-line">
           {staff.map((s) => (
@@ -730,7 +851,7 @@ function StaffSection() {
                   {s.full_name}
                   {s.role === "org_owner" && (
                     <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 ml-2 shadow-2xs">
-                      Owner
+                      Owner / Co-Owner
                     </span>
                   )}
                   {s.role === "property_manager" && (
@@ -744,7 +865,10 @@ function StaffSection() {
                     </span>
                   )}
                 </div>
-                <div className="text-xs font-mono text-ink-2 mt-0.5">{s.email}</div>
+                <div className="text-xs font-mono text-ink-2 mt-0.5 flex items-center gap-3">
+                  <span>{s.email}</span>
+                  {s.phone && <span className="text-ink-3">📱 {s.phone}</span>}
+                </div>
               </div>
               <div className="flex items-center gap-4">
                 <div className="text-right text-xs">
@@ -765,7 +889,7 @@ function StaffSection() {
                     className="px-2.5 py-1 text-xs min-h-0 font-bold"
                     onClick={() => handleOpenEdit(s)}
                   >
-                    Manage Access
+                    Edit Access
                   </Button>
                 )}
               </div>
@@ -775,73 +899,80 @@ function StaffSection() {
       )}
 
       {/* Invite Member Modal */}
-      <Modal open={open} onClose={() => setOpen(false)} title="Invite Team Member">
+      <Modal open={open} onClose={() => setOpen(false)} title="Add Team Member">
         <form onSubmit={(e) => { e.preventDefault(); invite.mutate(); }} className="space-y-4">
-          <Field label="Role & Access Level">
-            <Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
-              <option value="property_manager">Property Manager (Assigned to single property)</option>
-              <option value="org_owner">Owner (All properties &amp; full settings access)</option>
+          <Field label="Role & Access">
+            <Select value={f.roleType} onChange={(e) => setF({ ...f, roleType: e.target.value as any })}>
+              <option value="property_manager">Property Manager (Manages one PG building)</option>
+              <option value="co_owner">Co-Owner (Full access to all PGs &amp; money)</option>
+              <option value="org_owner">Owner (Full Admin Access)</option>
             </Select>
           </Field>
           <Field label="Full Name"><TextInput value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} placeholder="e.g. Rahul Sharma" required /></Field>
-          <Field label="Email Address"><TextInput type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="e.g. rahul@pg.com" required /></Field>
-          <Field label="Phone (WhatsApp)"><TextInput value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="e.g. 9876543210" /></Field>
-          <Field label="Temporary Password"><TextInput value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="Set a secure password" required /></Field>
+          <Field label="Email Address" hint="Login info will be sent to this email"><TextInput type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="e.g. rahul@pg.com" required /></Field>
+          <Field label="Phone Number (WhatsApp)" hint="Login info will also be sent to this WhatsApp number"><TextInput value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="e.g. 9876543210" /></Field>
+          <Field label="Password" hint="Temporary password for initial login"><TextInput value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder="Create a password" required /></Field>
           
-          {f.role === "property_manager" && (
+          {f.roleType === "property_manager" && (
             <>
-              <Field label="Discount Limit (₹)" hint="Maximum discretionary discount manager may offer">
+              <Field label="Max Discount Allowed (₹)" hint="Maximum discount this manager can offer to tenants">
                 <TextInput type="number" value={f.discountRupees} onChange={(e) => setF({ ...f, discountRupees: Number(e.target.value) })} />
               </Field>
-              <Field label="Assigned Property" hint="Manager will be restricted to this property only">
+              <Field label="Assigned PG Building" hint="Manager can only manage this PG">
                 <Select value={f.propertyId} onChange={(e) => setF({ ...f, propertyId: e.target.value })} required>
-                  <option value="" disabled>Select assigned property…</option>
+                  <option value="" disabled>Choose assigned PG…</option>
                   {properties?.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </Select>
-                {(!properties || properties.length === 0) && <span className="text-xs text-ink-3">Add a property first.</span>}
+                {(!properties || properties.length === 0) && <span className="text-xs text-ink-3">Add a PG first.</span>}
               </Field>
             </>
           )}
 
+          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 space-y-1">
+            <span className="font-bold flex items-center gap-1">📨 Instant Delivery:</span>
+            <span>Login details and password will be sent automatically to the member&apos;s <strong>Email</strong> and <strong>WhatsApp</strong> right after saving.</span>
+          </div>
+
           <div className="flex justify-end gap-2 pt-4 border-t border-line">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={invite.isPending}>Send Invitation</Button>
+            <Button type="submit" loading={invite.isPending}>Save &amp; Send Login Info</Button>
           </div>
         </form>
       </Modal>
 
       {/* Edit / Manage Access Modal */}
-      <Modal open={editOpen} onClose={() => { setEditOpen(false); setEditingStaff(null); }} title="Manage Access Details">
+      <Modal open={editOpen} onClose={() => { setEditOpen(false); setEditingStaff(null); }} title="Edit Team Member">
         {editingStaff && (
           <form onSubmit={(e) => { e.preventDefault(); updateStaff.mutate(); }} className="space-y-4">
             <div className="bg-bg p-3 rounded-xl border border-line text-xs space-y-1">
-              <div><span className="font-bold text-ink">Staff Email:</span> <span className="font-mono text-ink-2">{editingStaff.email}</span></div>
-              <div><span className="font-bold text-ink">Account Status:</span> <span className="font-bold text-emerald-700">{editingStaff.is_active ? "Active" : "Suspended"}</span></div>
+              <div><span className="font-bold text-ink">Login Email:</span> <span className="font-mono text-ink-2">{editingStaff.email}</span></div>
+              <div><span className="font-bold text-ink">Account Status:</span> <span className="font-bold text-emerald-700">{editingStaff.is_active ? "Active" : "Disabled"}</span></div>
             </div>
 
-            <Field label="Role & Access Level">
-              <Select value={editF.role} onChange={(e) => setEditF({ ...editF, role: e.target.value as Role })}>
-                <option value="property_manager">Property Manager (Assigned to single property)</option>
-                <option value="org_owner">Owner (All properties &amp; full settings access)</option>
+            <Field label="Role & Access">
+              <Select value={editF.roleType} onChange={(e) => setEditF({ ...editF, roleType: e.target.value as any })}>
+                <option value="property_manager">Property Manager (Manages one PG building)</option>
+                <option value="co_owner">Co-Owner (Full access to all PGs &amp; money)</option>
+                <option value="org_owner">Owner (Full Admin Access)</option>
               </Select>
             </Field>
 
             <Field label="Full Name"><TextInput value={editF.full_name} onChange={(e) => setEditF({ ...editF, full_name: e.target.value })} required /></Field>
-            <Field label="Phone (WhatsApp)"><TextInput value={editF.phone} onChange={(e) => setEditF({ ...editF, phone: e.target.value })} /></Field>
-            <Field label="Reset Password (Optional)" hint="Leave blank to keep existing password">
-              <TextInput value={editF.password} onChange={(e) => setEditF({ ...editF, password: e.target.value })} placeholder="Enter new password to reset..." />
+            <Field label="Phone Number (WhatsApp)"><TextInput value={editF.phone} onChange={(e) => setEditF({ ...editF, phone: e.target.value })} /></Field>
+            <Field label="Change Password (Optional)" hint="Leave blank to keep the same password">
+              <TextInput value={editF.password} onChange={(e) => setEditF({ ...editF, password: e.target.value })} placeholder="Enter new password to change..." />
             </Field>
 
-            {editF.role === "property_manager" && (
+            {editF.roleType === "property_manager" && (
               <>
-                <Field label="Discount Limit (₹)" hint="Max discretionary discount manager can apply">
+                <Field label="Max Discount Allowed (₹)" hint="Max discount this manager can offer">
                   <TextInput type="number" value={editF.discountRupees} onChange={(e) => setEditF({ ...editF, discountRupees: Number(e.target.value) })} />
                 </Field>
-                <Field label="Assigned Property">
+                <Field label="Assigned PG Building">
                   <Select value={editF.propertyId} onChange={(e) => setEditF({ ...editF, propertyId: e.target.value })} required>
-                    <option value="" disabled>Select assigned property…</option>
+                    <option value="" disabled>Choose assigned PG…</option>
                     {properties?.map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
@@ -852,11 +983,11 @@ function StaffSection() {
 
             <div className="flex items-center justify-between pt-4 border-t border-line">
               <Button type="button" variant="danger" loading={deleteStaff.isPending} onClick={() => {
-                if (confirm(`Are you sure you want to completely remove ${editingStaff.full_name} from this organisation?`)) {
+                if (confirm(`Are you sure you want to remove ${editingStaff.full_name}?`)) {
                   deleteStaff.mutate(editingStaff.id);
                 }
               }}>
-                Delete Staff Member
+                Remove Member
               </Button>
               <div className="flex gap-2">
                 <Button type="button" variant="secondary" onClick={() => { setEditOpen(false); setEditingStaff(null); }}>Cancel</Button>
@@ -869,3 +1000,4 @@ function StaffSection() {
     </Card>
   );
 }
+

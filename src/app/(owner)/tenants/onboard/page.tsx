@@ -286,16 +286,16 @@ export default function OnboardTenantPage() {
         <Card className="space-y-5 p-6 text-center">
           <div className="text-5xl">🎉</div>
           <div>
-            <h1 className="text-lg font-bold text-ink">{fullName} is onboarded!</h1>
+            <h1 className="text-lg font-bold text-ink">{fullName} added successfully!</h1>
             <p className="mt-1 text-sm text-ink-2">
               {stayType === "short_term"
-                ? `Short-term stay booked for ${totalDays} Days (${checkInDate} to ${checkOutDate}).`
-                : "Booked and assigned to their bed."}
+                ? `Daily stay booked for ${totalDays} Days (${checkInDate} to ${checkOutDate}).`
+                : "Room and bed assigned successfully."}
             </p>
           </div>
           <div className="space-y-2 rounded-lg border border-dashed border-good-text/40 bg-good-bg/10 p-4 text-left">
-            <div className="caps-label text-good-text">Resident portal link</div>
-            <p className="text-xs text-ink-2">Share this passwordless link so they can pay, view Wi-Fi &amp; food menu, and see gate passes.</p>
+            <div className="caps-label text-good-text">Tenant portal link</div>
+            <p className="text-xs text-ink-2">Share this link so the tenant can view rent bills, WiFi details, and food menu.</p>
             <div className="flex gap-2">
               <input readOnly value={magicLink} className="flex-1 rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs text-ink outline-none" />
               <Button variant="secondary" onClick={() => { navigator.clipboard.writeText(magicLink); push("Link copied."); }}>
@@ -304,8 +304,8 @@ export default function OnboardTenantPage() {
             </div>
           </div>
           <div className="flex justify-center gap-2">
-            <Button variant="secondary" onClick={() => window.location.reload()}>Onboard another</Button>
-            <Button onClick={() => router.push("/tenants")}>Go to directory</Button>
+            <Button variant="secondary" onClick={() => window.location.reload()}>Add Another Tenant</Button>
+            <Button onClick={() => router.push("/tenants")}>View Tenants List</Button>
           </div>
         </Card>
       </div>
@@ -316,8 +316,8 @@ export default function OnboardTenantPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-ink">Onboard a resident or guest</h1>
-        <p className="text-sm text-ink-2">Select stay duration and choose a vacant bed from the interactive floor matrix.</p>
+        <h1 className="text-xl font-bold text-ink">Add New Tenant or Guest</h1>
+        <p className="text-sm text-ink-2">Fill in tenant details and choose an available room &amp; bed.</p>
       </div>
 
       <Card className="space-y-5 p-6">
@@ -338,7 +338,7 @@ export default function OnboardTenantPage() {
                 : "text-ink-3 hover:text-ink"
             }`}
           >
-            <span>🏠</span> Monthly Resident
+            <span>🏠</span> Monthly Tenant
           </button>
           <button
             type="button"
@@ -352,7 +352,7 @@ export default function OnboardTenantPage() {
                 : "text-ink-3 hover:text-ink"
             }`}
           >
-            <span>⚡</span> Short-Term Guest (1-N Days)
+            <span>⚡</span> Daily Guest (Short-Term)
           </button>
         </div>
 
@@ -661,7 +661,7 @@ export default function OnboardTenantPage() {
             onboard.mutate();
           }}
         >
-          Onboard resident
+          Save &amp; Add Tenant
         </Button>
       </div>
     </div>

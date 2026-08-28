@@ -52,6 +52,7 @@ export const DEFAULT_WA_TEMPLATES = {
   complaint: "🛠️ Complaint Update: Hi {{name}}, your ticket #{{ticket_id}} ({{category}}) is now {{status}}. Note: {{note}}",
   meal_menu: "🍽️ Today's Special Menu at {{org}} ({{date}}): Breakfast: {{breakfast}} | Lunch: {{lunch}} | Dinner: {{dinner}}. Mark opt-out: {{link}}",
   announcement: "📣 Notice from {{org}}: {{message}}",
+  staff_credentials: "👋 Welcome to {{org}}, {{name}}!\n\nYou have been added as {{role_title}}.\n\n🔑 *Your Login Credentials:*\n• *Portal:* {{login_url}}\n• *Email:* {{email}}\n• *Password:* {{password}}\n{{property_line}}\nPlease log in and change your password upon first sign-in for security.",
 } as const;
 
 export const DEFAULT_NOTIFICATION_MATRIX = {

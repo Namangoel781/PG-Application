@@ -16,6 +16,9 @@ import { requireSuperAdmin } from "@/lib/server/rbac/guards";
 import { recordAudit } from "@/lib/server/services/audit";
 import type { Tx } from "@/lib/server/db/pools";
 
+import { sendStaffCredentialsEmail } from "@/lib/server/services/email";
+import { sendStaffCredentialsWhatsApp } from "@/lib/server/services/whatsapp";
+
 export const runtime = "nodejs";
 
 const orgSummary = (o: Organisation) => ({
@@ -37,6 +40,7 @@ const OrgCreate = z.object({
   owner_email: z.string().email(),
   owner_password: z.string().min(1),
   owner_full_name: z.string().default("Owner"),
+  owner_phone: z.string().max(20).nullish(),
   is_demo: z.boolean().default(false),
 });
 
@@ -56,15 +60,44 @@ export const POST = authRoute(async ({ req, principal }) => {
     .insert(organisation)
     .values({ name: body.name, isDemo: body.is_demo })
     .returning();
+
   await adminDb.insert(userAccount).values({
     email,
     fullName: body.owner_full_name,
+    phone: body.owner_phone ?? null,
     passwordHash: await hashPassword(body.owner_password),
     role: "org_owner",
     orgId: org.id,
   });
+
+  // 1. Dispatch credentials email
+  await sendStaffCredentialsEmail(adminDb as unknown as Tx, {
+    orgId: org.id,
+    recipientName: body.owner_full_name,
+    recipientEmail: email,
+    recipientPhone: body.owner_phone,
+    password: body.owner_password,
+    role: "org_owner",
+    roleTitle: "Owner",
+  });
+
+  // 2. Dispatch credentials WhatsApp if phone is provided
+  if (body.owner_phone && body.owner_phone.trim()) {
+    await sendStaffCredentialsWhatsApp(adminDb as unknown as Tx, org.id, {
+      recipientName: body.owner_full_name,
+      recipientPhone: body.owner_phone,
+      recipientEmail: email,
+      password: body.owner_password,
+      role: "org_owner",
+      roleTitle: "Owner",
+    });
+  }
+
   await recordAudit(adminDb as unknown as Tx, principal, "org.create", "organisation", org.id, null, {
     name: org.name,
+    owner_email: email,
   });
+
   return json(orgSummary(org), 201);
 });
+

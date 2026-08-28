@@ -101,10 +101,10 @@ export default function ComplaintsPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">Complaints</h1>
-          <p className="text-sm text-ink-2">Track and resolve resident maintenance tickets.</p>
+          <h1 className="text-xl font-bold text-ink">Complaints &amp; Repairs</h1>
+          <p className="text-sm text-ink-2">Track and solve tenant complaints and repair requests.</p>
         </div>
-        <Button onClick={() => setRaiseOpen(true)}>+ Raise Complaint</Button>
+        <Button onClick={() => setRaiseOpen(true)}>+ Add Complaint</Button>
       </div>
 
       <FilterChips chips={chips} active={statusFilter} onChange={setStatusFilter} />
@@ -116,7 +116,7 @@ export default function ComplaintsPage() {
           <Skeleton className="h-12 w-full" />
         </Card>
       ) : !complaints || complaints.length === 0 ? (
-        <EmptyState icon="🛠️" title="No complaints" hint="Tickets raised by staff or residents appear here." />
+        <EmptyState icon="🛠️" title="No complaints" hint="Complaints reported by tenants or staff appear here." />
       ) : (
         <Card className="overflow-hidden border border-line">
           <div className="overflow-x-auto">
@@ -124,9 +124,9 @@ export default function ComplaintsPage() {
               <thead className="bg-bg font-semibold text-ink-2">
                 <tr className="border-b border-line">
                   <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Resident</th>
+                  <th className="px-4 py-3">Tenant</th>
                   <th className="px-4 py-3">Room</th>
-                  <th className="px-4 py-3">Raised</th>
+                  <th className="px-4 py-3">Date</th>
                   <th className="px-4 py-3 text-center">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
@@ -150,7 +150,7 @@ export default function ComplaintsPage() {
                           setResolutionNote(c.resolution_note ?? "");
                         }}
                       >
-                        Manage
+                        Update
                       </Button>
                     </td>
                   </tr>
@@ -162,7 +162,7 @@ export default function ComplaintsPage() {
       )}
 
       {/* Raise complaint */}
-      <Modal open={raiseOpen} onClose={() => setRaiseOpen(false)} title="Raise a Complaint">
+      <Modal open={raiseOpen} onClose={() => setRaiseOpen(false)} title="Add Complaint">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -170,9 +170,9 @@ export default function ComplaintsPage() {
           }}
           className="space-y-4"
         >
-          <Field label="Resident">
+          <Field label="Tenant">
             <Select value={tenancyId} onChange={(e) => setTenancyId(e.target.value)} required>
-              <option value="">-- Select resident --</option>
+              <option value="">-- Select tenant --</option>
               {residents
                 ?.filter((r) => r.tenancy_id)
                 .map((r) => (
@@ -195,6 +195,7 @@ export default function ComplaintsPage() {
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              placeholder="Explain the problem in detail…"
               required
               rows={3}
               className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -205,7 +206,7 @@ export default function ComplaintsPage() {
               Cancel
             </Button>
             <Button type="submit" loading={raiseMutation.isPending} disabled={!tenancyId}>
-              Raise
+              Save Complaint
             </Button>
           </div>
         </form>

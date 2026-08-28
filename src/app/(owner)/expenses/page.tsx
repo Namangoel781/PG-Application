@@ -28,23 +28,23 @@ interface ExpenseItem {
 }
 
 const CATEGORIES = [
-  "Maintenance",
-  "Utility (Water, Electricity, WiFi)",
-  "Salary & Wages",
-  "Rent & Lease",
-  "Taxes & License",
+  "Repairs & Maintenance",
+  "Electricity, Water & WiFi",
+  "Staff Salaries",
+  "Building Rent",
+  "Taxes & Fees",
   "Food & Groceries",
-  "Other Operational",
+  "Other Expenses",
 ];
 
 const CATEGORY_COLORS: Record<string, string> = {
-  "Maintenance": "bg-blue-50 text-blue-700 border-blue-200",
-  "Utility (Water, Electricity, WiFi)": "bg-amber-50 text-amber-700 border-amber-200",
-  "Salary & Wages": "bg-indigo-50 text-indigo-700 border-indigo-200",
-  "Rent & Lease": "bg-emerald-50 text-emerald-700 border-emerald-200",
-  "Taxes & License": "bg-slate-50 text-slate-700 border-slate-200",
+  "Repairs & Maintenance": "bg-blue-50 text-blue-700 border-blue-200",
+  "Electricity, Water & WiFi": "bg-amber-50 text-amber-700 border-amber-200",
+  "Staff Salaries": "bg-indigo-50 text-indigo-700 border-indigo-200",
+  "Building Rent": "bg-emerald-50 text-emerald-700 border-emerald-200",
+  "Taxes & Fees": "bg-slate-50 text-slate-700 border-slate-200",
   "Food & Groceries": "bg-pink-50 text-pink-700 border-pink-200",
-  "Other Operational": "bg-purple-50 text-purple-700 border-purple-200",
+  "Other Expenses": "bg-purple-50 text-purple-700 border-purple-200",
 };
 
 export default function ExpensesPage() {
@@ -94,7 +94,7 @@ export default function ExpensesPage() {
       }),
     onSuccess: () => {
       refetchExpenses();
-      push("Expense recorded successfully!");
+      push("Expense added successfully!");
       setAddOpen(false);
       // Reset form (except property for manager)
       setCategory("");
@@ -147,7 +147,7 @@ export default function ExpensesPage() {
     });
 
     filteredExpenses.forEach((e) => {
-      const cat = CATEGORIES.includes(e.category) ? e.category : "Other Operational";
+      const cat = CATEGORIES.includes(e.category) ? e.category : "Other Expenses";
       breakdown[cat] = (breakdown[cat] || 0) + e.amount_paise;
     });
 
@@ -162,7 +162,7 @@ export default function ExpensesPage() {
 
   const activePropertyName = useMemo(() => {
     if (isManager && me?.property_id) {
-      return properties?.find((p) => p.id === me.property_id)?.name ?? "Assigned Property";
+      return properties?.find((p) => p.id === me.property_id)?.name ?? "Assigned PG";
     }
     return "";
   }, [isManager, me, properties]);
@@ -174,15 +174,15 @@ export default function ExpensesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-ink">Expense Tracker</h1>
+          <h1 className="text-xl font-bold text-ink">Expenses</h1>
           <p className="text-sm text-ink-2">
-            Record and monitor operational expenses {isManager ? `for ${activePropertyName}` : "across properties"}.
+            Add and track daily expenses, repairs, bills, and staff salaries {isManager ? `for ${activePropertyName}` : "across all PGs"}.
           </p>
         </div>
         <div>
           <Button onClick={() => setAddOpen(true)} className="gap-1.5 shadow-sm">
             <Plus className="w-3.5 h-3.5" />
-            <span>Record Expense</span>
+            <span>Add Expense</span>
           </Button>
         </div>
       </div>
@@ -190,15 +190,15 @@ export default function ExpensesPage() {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="p-5">
-          <span className="text-xs font-bold text-ink-3 uppercase tracking-wider">Total Expenses (Filtered)</span>
+          <span className="text-xs font-bold text-ink-3 uppercase tracking-wider">Total Expenses</span>
           <div className="text-3xl font-black text-ink mt-2 font-mono">{formatMoney(totalAmount)}</div>
         </Card>
         <Card className="p-5">
-          <span className="text-xs font-bold text-ink-3 uppercase tracking-wider">This Calendar Month</span>
+          <span className="text-xs font-bold text-ink-3 uppercase tracking-wider">This Month</span>
           <div className="text-3xl font-black text-ink mt-2 font-mono">{formatMoney(currentMonthAmount)}</div>
         </Card>
         <Card className="p-5">
-          <span className="text-xs font-bold text-ink-3 uppercase tracking-wider">Top Spending Category</span>
+          <span className="text-xs font-bold text-ink-3 uppercase tracking-wider">Highest Spending Category</span>
           <div className="text-lg font-bold text-ink mt-2 truncate">
             {categoryBreakdown[0]?.amount_paise > 0
               ? `${categoryBreakdown[0].category} (${formatMoney(categoryBreakdown[0].amount_paise)})`
@@ -379,7 +379,7 @@ export default function ExpensesPage() {
       </div>
 
       {/* Record Expense Modal */}
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Record Operational Expense">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add Expense">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -395,9 +395,9 @@ export default function ExpensesPage() {
           className="space-y-4"
         >
           {!isManager ? (
-            <Field label="Property">
+            <Field label="PG Building">
               <Select value={propertyId} onChange={(e) => setPropertyId(e.target.value)} required>
-                <option value="">-- Choose Property --</option>
+                <option value="">-- Choose PG --</option>
                 {properties?.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -407,7 +407,7 @@ export default function ExpensesPage() {
             </Field>
           ) : (
             <div className="p-3 border border-line rounded-lg bg-bg/25 text-xs">
-              <span className="text-ink-3">Recording expense for: </span>
+              <span className="text-ink-3">Adding expense for: </span>
               <strong className="text-ink">{activePropertyName}</strong>
             </div>
           )}
@@ -436,16 +436,16 @@ export default function ExpensesPage() {
               />
             </Field>
 
-            <Field label="Date Spent">
+            <Field label="Date">
               <TextInput type="date" value={spentOn} onChange={(e) => setSpentOn(e.target.value)} required />
             </Field>
           </div>
 
-          <Field label="Description / Details">
+          <Field label="Note / Details (Optional)">
             <TextInput
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Wifi router repair, plumber salary, paint job, etc."
+              placeholder="e.g. Plumber repair, internet bill, paint work…"
             />
           </Field>
 
@@ -454,7 +454,7 @@ export default function ExpensesPage() {
               Cancel
             </Button>
             <Button type="submit" loading={createExpenseMut.isPending} disabled={!propertyId || !category || !amount}>
-              Record Expense
+              Save Expense
             </Button>
           </div>
         </form>

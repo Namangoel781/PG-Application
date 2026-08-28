@@ -352,13 +352,13 @@ export default function WhatsAppHubPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-ink">WhatsApp Engine &amp; Notification Matrix</h1>
+            <h1 className="text-xl font-bold text-ink">WhatsApp Messages</h1>
             <span className="text-[10px] font-bold bg-good-bg text-good-text px-2 py-0.5 rounded-full">
-              ● Active 1-Click Engine
+              ● Ready to Send
             </span>
           </div>
           <p className="text-sm text-ink-2">
-            Automated event triggers, customizable co-living templates, bulk broadcasts, and outbox logs.
+            Send rent reminders, payment receipts, group announcements, and welcome messages on WhatsApp.
           </p>
         </div>
 
@@ -368,7 +368,7 @@ export default function WhatsAppHubPage() {
             onClick={() => setTestModalOpen(true)}
             className="text-xs gap-1.5"
           >
-            <span>📱</span> Test WhatsApp Dispatch
+            <span>📱</span> Test WhatsApp Message
           </Button>
         </div>
       </div>
@@ -376,81 +376,81 @@ export default function WhatsAppHubPage() {
       {/* Stats Ribbon */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Card className="p-4 border border-line">
-          <span className="caps-label text-[10px] text-ink-3">Outbox Dispatches</span>
+          <span className="caps-label text-[10px] text-ink-3">Messages Sent</span>
           <div className="text-2xl font-extrabold font-mono text-ink mt-1">
             {logs?.length ?? "—"}
           </div>
-          <div className="text-[10px] text-good-text mt-0.5">✓ 100% Delivery Ready</div>
+          <div className="text-[10px] text-good-text mt-0.5">✓ Ready</div>
         </Card>
         <Card className="p-4 border border-line">
-          <span className="caps-label text-[10px] text-ink-3">Active Triggers</span>
+          <span className="caps-label text-[10px] text-ink-3">Automatic Alerts</span>
           <div className="text-2xl font-extrabold font-mono text-accent-deep mt-1">
             {matrixData
               ? Object.values(matrixData.notification_matrix || {}).filter(Boolean).length
               : 8} / 9
           </div>
-          <div className="text-[10px] text-ink-3 mt-0.5">Automated Event Rules</div>
+          <div className="text-[10px] text-ink-3 mt-0.5">Active Rules</div>
         </Card>
         <Card className="p-4 border border-line">
-          <span className="caps-label text-[10px] text-ink-3">Template Library</span>
+          <span className="caps-label text-[10px] text-ink-3">Message Templates</span>
           <div className="text-2xl font-extrabold font-mono text-ink mt-1">11 Templates</div>
-          <div className="text-[10px] text-ink-3 mt-0.5">Co-Living Scenarios</div>
+          <div className="text-[10px] text-ink-3 mt-0.5">Ready to use</div>
         </Card>
         <Card className="p-4 border border-line">
-          <span className="caps-label text-[10px] text-ink-3">Dispatch Gateway</span>
+          <span className="caps-label text-[10px] text-ink-3">Sending Method</span>
           <div className="text-sm font-bold text-good-text mt-2 flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-good-text animate-pulse"></span>
-            WhatsApp Web / Direct
+            WhatsApp Direct
           </div>
-          <div className="text-[10px] text-ink-3 mt-0.5">Instant Mobile &amp; Desktop</div>
+          <div className="text-[10px] text-ink-3 mt-0.5">Mobile &amp; PC</div>
         </Card>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-line gap-2">
+      <div className="flex border-b border-line gap-2 overflow-x-auto no-scrollbar flex-nowrap">
         <button
           onClick={() => setActiveTab("matrix")}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 ${
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
             activeTab === "matrix"
               ? "border-accent text-accent-deep"
               : "border-transparent text-ink-2 hover:text-ink"
           }`}
         >
           <Zap className="w-3.5 h-3.5 text-amber-500" />
-          <span>Automation Matrix</span>
+          <span>Automatic Alerts</span>
         </button>
         <button
           onClick={() => setActiveTab("templates")}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 ${
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
             activeTab === "templates"
               ? "border-accent text-accent-deep"
               : "border-transparent text-ink-2 hover:text-ink"
           }`}
         >
-          <MessageSquare className="w-3.5 h-3.5 text-indigo-500" />
-          <span>Template Studio &amp; Simulator</span>
+          <FileText className="w-3.5 h-3.5 text-indigo-500" />
+          <span>Message Templates</span>
         </button>
         <button
           onClick={() => setActiveTab("broadcast")}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 ${
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
             activeTab === "broadcast"
               ? "border-accent text-accent-deep"
               : "border-transparent text-ink-2 hover:text-ink"
           }`}
         >
-          <Radio className="w-3.5 h-3.5 text-rose-500" />
-          <span>Broadcast Center</span>
+          <Radio className="w-3.5 h-3.5 text-emerald-600" />
+          <span>Send Group Message</span>
         </button>
         <button
           onClick={() => setActiveTab("logs")}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 ${
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
             activeTab === "logs"
               ? "border-accent text-accent-deep"
               : "border-transparent text-ink-2 hover:text-ink"
           }`}
         >
-          <FileText className="w-3.5 h-3.5 text-slate-500" />
-          <span>Outbox Logs ({logs?.length ?? 0})</span>
+          <Clock className="w-3.5 h-3.5 text-slate-500" />
+          <span>Message History ({logs?.length ?? 0})</span>
         </button>
       </div>
 

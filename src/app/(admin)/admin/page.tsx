@@ -20,7 +20,7 @@ export default function AdminPage() {
   const qc = useQueryClient();
   const { push } = useToast();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: "", owner_full_name: "", owner_email: "", owner_password: "", is_demo: false });
+  const [f, setF] = useState({ name: "", owner_full_name: "", owner_email: "", owner_phone: "", owner_password: "", is_demo: false });
 
   useEffect(() => {
     if (loading) return;
@@ -38,9 +38,9 @@ export default function AdminPage() {
     mutationFn: () => api<OrgSummary>("/admin/orgs", { method: "POST", body: f }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["orgs"] });
-      push(`Organisation "${f.name}" created`);
+      push(`Organisation "${f.name}" created! Credentials dispatched to ${f.owner_email}.`);
       setOpen(false);
-      setF({ name: "", owner_full_name: "", owner_email: "", owner_password: "", is_demo: false });
+      setF({ name: "", owner_full_name: "", owner_email: "", owner_phone: "", owner_password: "", is_demo: false });
     },
     onError: (e: Error) => push(e.message, "error"),
   });
@@ -111,12 +111,13 @@ export default function AdminPage() {
         <form onSubmit={(e) => { e.preventDefault(); create.mutate(); }} className="space-y-4">
           <Field label="Organisation name"><TextInput value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></Field>
           <Field label="Owner name"><TextInput value={f.owner_full_name} onChange={(e) => setF({ ...f, owner_full_name: e.target.value })} required /></Field>
-          <Field label="Owner email"><TextInput type="email" value={f.owner_email} onChange={(e) => setF({ ...f, owner_email: e.target.value })} required /></Field>
+          <Field label="Owner email" hint="Credentials will be sent to this email"><TextInput type="email" value={f.owner_email} onChange={(e) => setF({ ...f, owner_email: e.target.value })} required /></Field>
+          <Field label="Owner phone (WhatsApp)" hint="Credentials will also be sent via WhatsApp"><TextInput value={f.owner_phone} onChange={(e) => setF({ ...f, owner_phone: e.target.value })} placeholder="e.g. 9876543210" /></Field>
           <Field label="Owner password"><TextInput value={f.owner_password} onChange={(e) => setF({ ...f, owner_password: e.target.value })} required /></Field>
           <Checkbox label="Seed as demo organisation" checked={f.is_demo} onChange={(e) => setF({ ...f, is_demo: e.target.checked })} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={create.isPending}>Create</Button>
+            <Button type="submit" loading={create.isPending}>Create &amp; Dispatch Credentials</Button>
           </div>
         </form>
       </Modal>

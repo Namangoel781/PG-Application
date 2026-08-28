@@ -75,6 +75,41 @@ describe("Automated WhatsApp Engine & Notification Matrix Services", () => {
       expect(renderedComplaint).toContain("RESOLVED");
     });
 
+    it("correctly interpolates staff_credentials template for Owner, Co-Owner, and Manager", () => {
+      const template = DEFAULT_WA_TEMPLATES.staff_credentials;
+      const renderedOwner = renderTemplate(template, {
+        org: "Sunrise Stays",
+        name: "Vikram Malhotra",
+        role_title: "Owner",
+        login_url: "http://localhost:3000/login",
+        email: "vikram@pg.com",
+        password: "OwnerPassword123!",
+        property_line: "",
+      });
+
+      expect(renderedOwner).toContain("Welcome to Sunrise Stays, Vikram Malhotra!");
+      expect(renderedOwner).toContain("added as Owner.");
+      expect(renderedOwner).toContain("vikram@pg.com");
+      expect(renderedOwner).toContain("OwnerPassword123!");
+      expect(renderedOwner).toContain("http://localhost:3000/login");
+
+      const renderedManager = renderTemplate(template, {
+        org: "Sunrise Stays",
+        name: "Ramesh Verma",
+        role_title: "Property Manager",
+        login_url: "http://localhost:3000/login",
+        email: "ramesh@pg.com",
+        password: "ManagerPassword456!",
+        property_line: "• *Assigned Property:* Sunrise Block A\n",
+      });
+
+      expect(renderedManager).toContain("Welcome to Sunrise Stays, Ramesh Verma!");
+      expect(renderedManager).toContain("added as Property Manager.");
+      expect(renderedManager).toContain("ramesh@pg.com");
+      expect(renderedManager).toContain("ManagerPassword456!");
+      expect(renderedManager).toContain("Assigned Property:* Sunrise Block A");
+    });
+
     it("handles missing variables gracefully without crashing", () => {
       const template = "Hello {{name}}, your balance is {{amount}}.";
       const rendered = renderTemplate(template, { name: "Ankit" });

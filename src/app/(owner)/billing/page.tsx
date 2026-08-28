@@ -312,8 +312,8 @@ export default function BillingPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-ink">Billing &amp; Invoices</h1>
-          <p className="text-xs text-ink-2">Generate invoices, track dues, verify payment claims, and manage online gateway settlements.</p>
+          <h1 className="text-xl font-bold text-ink">Rent Bills &amp; Payments</h1>
+          <p className="text-xs text-ink-2">Create monthly bills, record cash or UPI payments, and track unpaid rent.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -326,11 +326,11 @@ export default function BillingPage() {
           </Button>
           <Button variant="secondary" onClick={() => setElecOpen(true)} className="gap-1.5">
             <Zap className="w-3.5 h-3.5 text-amber-500" />
-            <span>Record Electricity</span>
+            <span>Add Electricity Bill</span>
           </Button>
           <Button variant="primary" onClick={() => setSweepOpen(true)} className="gap-1.5 shadow-sm">
             <FileText className="w-3.5 h-3.5" />
-            <span>Run Billing Sweep</span>
+            <span>Create Monthly Bills</span>
           </Button>
         </div>
       </div>
@@ -338,53 +338,53 @@ export default function BillingPage() {
       {/* Financial Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-4 bg-accent-soft/10 border border-accent/20">
-          <span className="caps-label text-accent-deep text-[10px]">Total Invoiced</span>
+          <span className="caps-label text-accent-deep text-[10px]">Total Billed</span>
           <div className="text-2xl font-extrabold text-ink mt-1 font-mono">{formatMoney(totalInvoiced)}</div>
         </Card>
         <Card className="p-4 bg-good-bg/10 border border-good-text/20">
-          <span className="caps-label text-good-text text-[10px]">Collections (Paid)</span>
+          <span className="caps-label text-good-text text-[10px]">Total Collected</span>
           <div className="text-2xl font-extrabold text-ink mt-1 font-mono">{formatMoney(totalCollected)}</div>
         </Card>
         <Card className="p-4 bg-warn-bg/10 border border-warn-text/20">
-          <span className="caps-label text-warn-text text-[10px]">Dues (Outstanding)</span>
+          <span className="caps-label text-warn-text text-[10px]">Pending Dues</span>
           <div className="text-2xl font-extrabold text-ink mt-1 font-mono">{formatMoney(totalOutstanding)}</div>
         </Card>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-line gap-2 text-xs font-bold pt-1">
+      <div className="flex border-b border-line gap-2 text-xs font-bold pt-1 overflow-x-auto no-scrollbar flex-nowrap">
         <button
           onClick={() => setActiveTab("invoices")}
-          className={`pb-2.5 px-3 pt-1.5 transition-all border-b-2 flex items-center gap-2 rounded-t-lg ${
+          className={`pb-2.5 px-3 pt-1.5 transition-all border-b-2 flex items-center gap-2 rounded-t-lg shrink-0 cursor-pointer ${
             activeTab === "invoices"
               ? "border-accent text-accent-deep bg-accent-soft/40 font-extrabold"
               : "border-transparent text-ink hover:text-ink-deep hover:bg-bg/80 font-bold"
           }`}
         >
           <FileText className="w-4 h-4 text-accent" />
-          <span>Invoices ({invoices?.length ?? 0})</span>
+          <span>Bills ({invoices?.length ?? 0})</span>
         </button>
         <button
           onClick={() => setActiveTab("ledger")}
-          className={`pb-2.5 px-3 pt-1.5 transition-all border-b-2 flex items-center gap-2 rounded-t-lg ${
+          className={`pb-2.5 px-3 pt-1.5 transition-all border-b-2 flex items-center gap-2 rounded-t-lg shrink-0 cursor-pointer ${
             activeTab === "ledger"
               ? "border-accent text-accent-deep bg-accent-soft/40 font-extrabold"
               : "border-transparent text-ink hover:text-ink-deep hover:bg-bg/80 font-bold"
           }`}
         >
           <CreditCard className="w-4 h-4 text-ink-2" />
-          <span>Transaction Ledger ({filteredPayments.length})</span>
+          <span>Payment History ({filteredPayments.length})</span>
         </button>
         <button
           onClick={() => setActiveTab("cash_ledger")}
-          className={`pb-2.5 px-3 pt-1.5 transition-all border-b-2 flex items-center gap-2 rounded-t-lg ${
+          className={`pb-2.5 px-3 pt-1.5 transition-all border-b-2 flex items-center gap-2 rounded-t-lg shrink-0 cursor-pointer ${
             activeTab === "cash_ledger"
               ? "border-accent text-accent-deep bg-accent-soft/40 font-extrabold"
               : "border-transparent text-ink-2 hover:text-ink hover:bg-bg/80 font-bold"
           }`}
         >
           <Wallet className="w-4 h-4 text-amber-700" />
-          <span>Manager Cash Ledger</span>
+          <span>Cash in Hand</span>
         </button>
       </div>
 
@@ -477,14 +477,14 @@ export default function BillingPage() {
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="bg-bg text-ink-2 border-b border-line uppercase tracking-wider text-[10px] font-bold">
-                      <th className="p-3">Invoice #</th>
-                      <th className="p-3">Resident</th>
-                      <th className="p-3">Property / Room</th>
-                      <th className="p-3">Period</th>
+                      <th className="p-3">Bill #</th>
+                      <th className="p-3">Tenant</th>
+                      <th className="p-3">PG &amp; Room</th>
+                      <th className="p-3">Month</th>
                       <th className="p-3">Amount</th>
                       <th className="p-3">Due Date</th>
                       <th className="p-3">Status</th>
-                      <th className="p-3">Payment Method</th>
+                      <th className="p-3">Payment Mode</th>
                       <th className="p-3 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -763,10 +763,10 @@ export default function BillingPage() {
       )}
 
       {/* Sweep Modal */}
-      <Modal open={sweepOpen} onClose={() => setSweepOpen(false)} title="Trigger Billing Sweep">
+      <Modal open={sweepOpen} onClose={() => setSweepOpen(false)} title="Create Monthly Bills">
         <div className="space-y-4">
           <p className="text-xs text-ink-2">
-            This will scan all active residents and generate monthly rent invoices (including GST and sub-meter splits if recorded) for the chosen month.
+            This will generate rent bills for all active tenants for the selected month (including electricity charges if recorded).
           </p>
           <Field label="Billing Month">
             <TextInput
@@ -785,14 +785,14 @@ export default function BillingPage() {
               onClick={() => runSweepMutation.mutate()}
               loading={runSweepMutation.isPending}
             >
-              Generate Invoices
+              Generate Bills
             </Button>
           </div>
         </div>
       </Modal>
 
       {/* Electricity Modal */}
-      <Modal open={elecOpen} onClose={() => setElecOpen(false)} title="Record Electricity Reading">
+      <Modal open={elecOpen} onClose={() => setElecOpen(false)} title="Add Electricity Meter Reading">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -800,7 +800,7 @@ export default function BillingPage() {
           }}
           className="space-y-4"
         >
-          <Field label="Select Property">
+          <Field label="Select PG">
             <Select
               value={selectedPropertyId}
               onChange={(e) => {
@@ -809,7 +809,7 @@ export default function BillingPage() {
               }}
               required
             >
-              <option value="">-- Choose Property --</option>
+              <option value="">-- Choose PG --</option>
               {properties?.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -844,7 +844,7 @@ export default function BillingPage() {
           </Field>
 
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Previous Reading (kWh)">
+            <Field label="Previous Reading (Units / kWh)">
               <TextInput
                 type="number"
                 step="any"
@@ -854,7 +854,7 @@ export default function BillingPage() {
                 required
               />
             </Field>
-            <Field label="Current Reading (kWh)">
+            <Field label="Current Reading (Units / kWh)">
               <TextInput
                 type="number"
                 step="any"
@@ -866,7 +866,7 @@ export default function BillingPage() {
             </Field>
           </div>
 
-          <Field label="Rate per unit (₹)">
+          <Field label="Rate Per Unit (₹)">
             <TextInput
               type="number"
               step="any"

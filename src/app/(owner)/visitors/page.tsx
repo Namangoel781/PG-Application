@@ -77,11 +77,11 @@ export default function VisitorsDeskPage() {
   });
 
   const chips = [
-    { key: "all", label: "All Passes" },
-    { key: "pending", label: "Pending Approvals" },
-    { key: "approved", label: "Approved (Incoming)" },
-    { key: "checked_in", label: "Currently Inside" },
-    { key: "checked_out", label: "Completed" },
+    { key: "all", label: "All Visitors" },
+    { key: "pending", label: "Needs Approval" },
+    { key: "approved", label: "Approved" },
+    { key: "checked_in", label: "Inside Now" },
+    { key: "checked_out", label: "Left / Checked Out" },
   ];
 
   return (
@@ -90,10 +90,10 @@ export default function VisitorsDeskPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold text-ink flex items-center gap-2">
-            <span>👥</span> Visitor &amp; Gate Pass Desk
+            <span>👥</span> Visitors &amp; Guests
           </h1>
           <p className="text-sm text-ink-2">
-            Approve guest entries, track overnight stays, and ensure building security.
+            Approve visitor requests and track guest check-ins and check-outs.
           </p>
         </div>
 
@@ -103,7 +103,7 @@ export default function VisitorsDeskPage() {
               value={propertyId}
               onChange={(e) => setPropertyId(e.target.value)}
             >
-              <option value="">All Properties</option>
+              <option value="">All PGs</option>
               {properties.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -121,10 +121,10 @@ export default function VisitorsDeskPage() {
             <span className="text-xl">⚠️</span>
             <div>
               <div className="text-sm font-bold">
-                Visitor Passes &amp; Gate Desk are disabled for {selectedProp?.name ?? "this property"}
+                Visitor entries are turned off for {selectedProp?.name ?? "this PG"}
               </div>
               <p className="text-xs text-amber-800 mt-0.5">
-                Residents in this property cannot request visitor passes from their portal. You can enable this module at any time.
+                Tenants cannot request visitor passes in their portal. You can turn this on anytime.
               </p>
             </div>
           </div>
@@ -136,7 +136,7 @@ export default function VisitorsDeskPage() {
               onClick={() => enableVisitorsMutation.mutate()}
               loading={enableVisitorsMutation.isPending}
             >
-              👥 Enable Visitors for this PG
+              👥 Turn on Visitors for this PG
             </Button>
           )}
         </Card>
@@ -155,8 +155,8 @@ export default function VisitorsDeskPage() {
       ) : !passes || passes.length === 0 ? (
         <EmptyState
           icon="👥"
-          title="No visitor requests found"
-          hint="Residents can submit guest entry and overnight pass requests directly from their portal."
+          title="No visitors found"
+          hint="Visitor and guest stay requests will appear here."
         />
       ) : (
         <Card className="overflow-hidden border border-line">
@@ -164,12 +164,12 @@ export default function VisitorsDeskPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-bg font-semibold text-ink-2">
                 <tr className="border-b border-line">
-                  <th className="px-4 py-3">Visitor &amp; Relation</th>
-                  <th className="px-4 py-3">Host Resident</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Expected Timings</th>
+                  <th className="px-4 py-3">Visitor Name &amp; Relation</th>
+                  <th className="px-4 py-3">Tenant (Host)</th>
+                  <th className="px-4 py-3">Visit Type</th>
+                  <th className="px-4 py-3">Visit Time</th>
                   <th className="px-4 py-3 text-center">Status</th>
-                  <th className="px-4 py-3 text-right">Gate Action</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line bg-surface">

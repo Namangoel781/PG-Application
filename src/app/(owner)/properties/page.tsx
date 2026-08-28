@@ -61,13 +61,13 @@ export default function PropertiesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink tracking-tight">Properties &amp; Units</h1>
-          <p className="text-sm text-ink-2">Manage PG buildings, room layouts, and enabled services.</p>
+          <h1 className="text-xl font-bold text-ink tracking-tight">PG Buildings &amp; Rooms</h1>
+          <p className="text-sm text-ink-2">Manage your PG buildings, rooms, beds, and food services.</p>
         </div>
         {canManage && (
           <Button onClick={() => setOpen(true)} className="gap-1.5 shadow-sm">
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Property</span>
+            <span>Add New PG</span>
           </Button>
         )}
       </div>
@@ -80,9 +80,9 @@ export default function PropertiesPage() {
       ) : !data || data.length === 0 ? (
         <EmptyState
           icon="🏠"
-          title="No properties yet"
-          hint="Add your first PG property, configure its services (Mess, Visitors), then add rooms."
-          action={canManage ? <Button onClick={() => setOpen(true)}>+ Add property</Button> : undefined}
+          title="No PG added yet"
+          hint="Add your first PG, choose services like food and visitors, and add rooms."
+          action={canManage ? <Button onClick={() => setOpen(true)}>+ Add New PG</Button> : undefined}
         />
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -122,17 +122,17 @@ export default function PropertiesPage() {
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {p.has_meals !== false ? (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2 py-0.5 rounded-full">
-                        <Utensils className="w-3 h-3" /> Mess Active
+                        <Utensils className="w-3 h-3" /> Food &amp; Mess
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-neutral-100 text-ink-3 border border-neutral-200 px-2 py-0.5 rounded-full">
-                        No Mess
+                        No Food
                       </span>
                     )}
 
                     {p.has_visitors !== false ? (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 px-2 py-0.5 rounded-full">
-                        <UserCheck className="w-3 h-3" /> Visitors Active
+                        <UserCheck className="w-3 h-3" /> Visitors Allowed
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-neutral-100 text-ink-3 border border-neutral-200 px-2 py-0.5 rounded-full">
@@ -144,10 +144,10 @@ export default function PropertiesPage() {
 
                 <div className="mt-4 pt-3 border-t border-line text-xs font-semibold text-accent-deep flex items-center justify-between">
                   <span className="flex items-center gap-1 group-hover:gap-1.5 transition-all">
-                    <span>Manage rooms &amp; beds</span>
+                    <span>View &amp; edit rooms</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
-                  <span className="text-[10px] text-ink-3">Configure</span>
+                  <span className="text-[10px] text-ink-3">Open →</span>
                 </div>
               </Card>
             </Link>
@@ -155,7 +155,7 @@ export default function PropertiesPage() {
         </div>
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Add Property">
+      <Modal open={open} onClose={() => setOpen(false)} title="Add PG Building">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -163,23 +163,23 @@ export default function PropertiesPage() {
           }}
           className="space-y-4"
         >
-          <Field label="Property name">
-            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Sunrise PG — Sector 62" required />
+          <Field label="PG Name">
+            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sunrise PG — Sector 62" required />
           </Field>
-          <Field label="Address">
-            <TextInput value={address} onChange={(e) => setAddress(e.target.value)} placeholder="A-12, Sector 62, Noida" />
+          <Field label="Address (Optional)">
+            <TextInput value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. A-12, Sector 62, Noida" />
           </Field>
-          <Field label="Property Type">
+          <Field label="PG Type">
             <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value as any)}>
-              <option value="co-living">Co-living</option>
-              <option value="boys">Boys</option>
-              <option value="girls">Girls</option>
+              <option value="co-living">Co-living (All welcome)</option>
+              <option value="boys">Boys only</option>
+              <option value="girls">Girls only</option>
             </Select>
           </Field>
 
           <div className="pt-2 border-t border-line space-y-3">
             <label className="text-xs font-bold text-ink block uppercase tracking-wider">
-              Enable Features &amp; Services for this PG
+              Services Available in this PG
             </label>
             <div className="space-y-2 bg-bg/50 p-3 rounded-lg border border-line">
               <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-ink">
@@ -189,7 +189,7 @@ export default function PropertiesPage() {
                   onChange={(e) => setHasMeals(e.target.checked)}
                   className="rounded border-line text-accent focus:ring-accent"
                 />
-                <span>🍽️ <strong>Meal &amp; Mess Management</strong> (Daily menu schedule, meal headcounts &amp; opt-outs)</span>
+                <span>🍽️ <strong>Food &amp; Mess</strong> (Daily food menu and meal attendance)</span>
               </label>
 
               <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-ink">
@@ -199,14 +199,14 @@ export default function PropertiesPage() {
                   onChange={(e) => setHasVisitors(e.target.checked)}
                   className="rounded border-line text-accent focus:ring-accent"
                 />
-                <span>👥 <strong>Visitor Passes &amp; Gate Desk</strong> (Visitor logging, approval flow &amp; overnight stay surcharge)</span>
+                <span>👥 <strong>Visitor Entry</strong> (Log visitors and guest stays)</span>
               </label>
             </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" loading={create.isPending}>Create Property</Button>
+            <Button type="submit" loading={create.isPending}>Add PG</Button>
           </div>
         </form>
       </Modal>

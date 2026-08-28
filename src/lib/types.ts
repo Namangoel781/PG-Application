@@ -126,6 +126,8 @@ export interface Staff {
   is_active: boolean;
   discount_limit_paise: number;
   property_id: string | null;
+  wa_link?: string | null;
+  email_sent?: boolean;
 }
 
 export interface OrgSummary {
@@ -388,6 +390,7 @@ export type WhatsAppEventType =
   | "complaint"
   | "meal_menu"
   | "announcement"
+  | "staff_credentials"
   | "custom";
 
 export interface NotificationLogItem {

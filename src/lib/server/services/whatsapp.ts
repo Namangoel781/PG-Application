@@ -132,3 +132,45 @@ export async function logAndPrepareWhatsApp(
     matrixEnabled: true,
   };
 }
+
+/**
+ * Dispatches staff login credentials WhatsApp notification.
+ */
+export async function sendStaffCredentialsWhatsApp(
+  tx: Tx,
+  orgId: string,
+  params: {
+    recipientName: string;
+    recipientPhone: string;
+    recipientEmail: string;
+    password: string;
+    role: string;
+    roleTitle: string;
+    propertyName?: string | null;
+    loginUrl?: string;
+  }
+) {
+  const publicUrl = process.env.PUBLIC_BASE_URL || "http://localhost:3000";
+  const loginUrl = params.loginUrl || `${publicUrl}/login`;
+  const propertyLine = params.propertyName ? `• *Assigned Property:* ${params.propertyName}\n` : "";
+
+  return await logAndPrepareWhatsApp(tx, orgId, {
+    eventType: "staff_credentials",
+    recipientName: params.recipientName,
+    recipientPhone: params.recipientPhone,
+    variables: {
+      role_title: params.roleTitle,
+      email: params.recipientEmail,
+      password: params.password,
+      login_url: loginUrl,
+      property_line: propertyLine,
+    },
+    metadata: {
+      email: params.recipientEmail,
+      role: params.role,
+      role_title: params.roleTitle,
+      property_name: params.propertyName || null,
+    },
+  });
+}
+

@@ -97,12 +97,12 @@ export default function TenantsDirectoryPage() {
   });
 
   const chips = [
-    { key: "all", label: "All Residents" },
-    { key: "monthly", label: "Monthly" },
-    { key: "short_term", label: "⚡ Short-Term Guests" },
+    { key: "all", label: "All Tenants" },
+    { key: "monthly", label: "Monthly Tenants" },
+    { key: "short_term", label: "⚡ Daily Guests" },
     { key: "active", label: "Active" },
     { key: "notice", label: "Notice" },
-    { key: "moved_out", label: "📜 Moved Out" },
+    { key: "moved_out", label: "Left / Moved Out" },
   ];
 
   const allTenantsList = tenants || [];
@@ -128,8 +128,8 @@ export default function TenantsDirectoryPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">Residents &amp; Guests Directory</h1>
-          <p className="text-sm text-ink-2">Manage monthly residents, short-term guests, and active bookings.</p>
+          <h1 className="text-xl font-bold text-ink">Tenants &amp; Guests</h1>
+          <p className="text-sm text-ink-2">View all tenants, daily guests, rooms, and rent details.</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" onClick={() => setImportOpen(true)} className="gap-1.5">
@@ -139,7 +139,7 @@ export default function TenantsDirectoryPage() {
           <Link href="/tenants/onboard">
             <Button className="gap-1.5">
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Onboard Resident / Guest</span>
+              <span>Add New Tenant</span>
             </Button>
           </Link>
         </div>
@@ -150,7 +150,7 @@ export default function TenantsDirectoryPage() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name or phone..."
+          placeholder="Search by name or phone number..."
           className="w-full sm:max-w-xs rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[40px]"
         />
         <FilterChips chips={chips} active={statusFilter} onChange={setStatusFilter} />
@@ -166,8 +166,8 @@ export default function TenantsDirectoryPage() {
       ) : displayTenants.length === 0 ? (
         <EmptyState
           icon="👥"
-          title={statusFilter === "moved_out" ? "No moved out records found" : "No residents or guests found"}
-          hint="Try searching with a different keyword or filter tab."
+          title={statusFilter === "moved_out" ? "No moved out records found" : "No tenants or guests found"}
+          hint="Try searching with a different name, phone, or filter tab."
         />
       ) : (
         <Card className="overflow-hidden border border-line">
@@ -175,11 +175,11 @@ export default function TenantsDirectoryPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-bg text-ink-2 font-semibold">
                 <tr className="border-b border-line text-xs">
-                  <th className="px-4 py-3">Resident / Guest</th>
+                  <th className="px-4 py-3">Tenant Name</th>
                   <th className="px-4 py-3">Phone</th>
-                  <th className="px-4 py-3">Property</th>
-                  <th className="px-4 py-3">Room / Bed</th>
-                  <th className="px-4 py-3">Rent / Stay Fee</th>
+                  <th className="px-4 py-3">PG</th>
+                  <th className="px-4 py-3">Room &amp; Bed</th>
+                  <th className="px-4 py-3">Monthly Rent</th>
                   <th className="px-4 py-3">Deposit</th>
                   <th className="px-4 py-3 text-center">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
@@ -202,7 +202,7 @@ export default function TenantsDirectoryPage() {
                         </div>
                         {t.stay_type === "short_term" && t.check_out_date && (
                           <span className="text-[11px] text-ink-3 font-medium">
-                            Checkout: {new Date(t.check_out_date).toLocaleDateString()}
+                            Leaving: {new Date(t.check_out_date).toLocaleDateString()}
                           </span>
                         )}
                       </div>
@@ -238,7 +238,7 @@ export default function TenantsDirectoryPage() {
                             );
                             setExtendModalOpen(true);
                           }}
-                          title="Extend Short-Term Stay"
+                          title="Extend Stay"
                         >
                           +Extend
                         </Button>
@@ -287,13 +287,13 @@ export default function TenantsDirectoryPage() {
             className="flex w-full items-center justify-between p-3.5 rounded-xl border border-line bg-bg/50 hover:bg-bg transition text-left cursor-pointer shadow-2xs"
           >
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-ink">📜 Past &amp; Moved-Out Residents</span>
+              <span className="text-sm font-bold text-ink">📜 Past Tenants (Moved Out)</span>
               <span className="text-xs font-bold text-ink-3 bg-surface px-2 py-0.5 rounded-full border border-line">
                 {movedOutTenants.length}
               </span>
             </div>
             <span className="text-xs text-ink-2 font-semibold flex items-center gap-1">
-              <span>{movedOutOpen ? "Hide Past Records" : "View Past Records"}</span>
+              <span>{movedOutOpen ? "Hide Past Tenants" : "Show Past Tenants"}</span>
               <span>{movedOutOpen ? "▲" : "▼"}</span>
             </span>
           </button>
@@ -304,12 +304,12 @@ export default function TenantsDirectoryPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-bg text-ink-2 font-semibold">
                     <tr className="border-b border-line text-xs">
-                      <th className="px-4 py-3">Past Resident</th>
+                      <th className="px-4 py-3">Past Tenant</th>
                       <th className="px-4 py-3">Phone</th>
-                      <th className="px-4 py-3">Property</th>
-                      <th className="px-4 py-3">Previous Room / Bed</th>
-                      <th className="px-4 py-3">Stay Duration</th>
-                      <th className="px-4 py-3">Agreed Rent</th>
+                      <th className="px-4 py-3">PG</th>
+                      <th className="px-4 py-3">Previous Room &amp; Bed</th>
+                      <th className="px-4 py-3">Stay Dates</th>
+                      <th className="px-4 py-3">Monthly Rent</th>
                       <th className="px-4 py-3">Deposit</th>
                       <th className="px-4 py-3 text-center">Status</th>
                       <th className="px-4 py-3 text-right">Actions</th>
@@ -324,7 +324,7 @@ export default function TenantsDirectoryPage() {
                           </Link>
                           {t.stay_type === "short_term" && (
                             <span className="ml-1.5 inline-flex items-center text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded-full">
-                              ⚡ Short-term
+                              ⚡ Daily Guest
                             </span>
                           )}
                         </td>
@@ -335,7 +335,7 @@ export default function TenantsDirectoryPage() {
                         </td>
                         <td className="px-4 py-3 text-ink-3 text-xs">
                           {t.check_in_date ? new Date(t.check_in_date).toLocaleDateString() : "—"} →{" "}
-                          {t.check_out_date ? new Date(t.check_out_date).toLocaleDateString() : "Checkout"}
+                          {t.check_out_date ? new Date(t.check_out_date).toLocaleDateString() : "Left"}
                         </td>
                         <td className="px-4 py-3 font-mono text-ink text-xs">
                           {t.agreed_rent_paise ? formatMoney(t.agreed_rent_paise) : "—"}
@@ -365,7 +365,7 @@ export default function TenantsDirectoryPage() {
       )}
 
       {/* Excel Import Modal */}
-      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import Residents via Excel">
+      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import Tenants from Excel">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -375,15 +375,15 @@ export default function TenantsDirectoryPage() {
         >
           <div className="rounded-lg border border-accent/20 bg-accent-soft/30 p-3 text-xs text-ink-2 space-y-2">
             <div>
-              <p className="font-semibold text-ink mb-1">Need a template?</p>
-              <p>Download our pre-formatted sample Excel sheet, add your data, and upload it below.</p>
+              <p className="font-semibold text-ink mb-1">Need a sample file?</p>
+              <p>Download our sample Excel template, enter your tenants list, and upload it below.</p>
             </div>
             <a 
               href="/sample_tenants.xlsx" 
               download="sample_tenants.xlsx"
               className="inline-flex items-center gap-1.5 font-semibold text-accent hover:text-accent-deep hover:underline"
             >
-              📥 Download Sample Excel Template
+              📥 Download Sample Excel File
             </a>
           </div>
 

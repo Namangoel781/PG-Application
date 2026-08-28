@@ -58,11 +58,11 @@ const SOURCES = [
 ];
 
 const STATUSES = [
-  { value: "new", label: "New Lead", tone: "neutral" as const },
-  { value: "contacted", label: "Contacted", tone: "warn" as const },
-  { value: "visit_scheduled", label: "Visit Scheduled", tone: "warn" as const },
-  { value: "onboarded", label: "Onboarded", tone: "good" as const },
-  { value: "lost", label: "Lost", tone: "critical" as const },
+  { value: "new", label: "New", tone: "neutral" as const },
+  { value: "contacted", label: "Called", tone: "warn" as const },
+  { value: "visit_scheduled", label: "Visit Planned", tone: "warn" as const },
+  { value: "onboarded", label: "Moved In / Added", tone: "good" as const },
+  { value: "lost", label: "Not Interested", tone: "critical" as const },
 ];
 
 const TEMPERATURES = [
@@ -101,16 +101,11 @@ function formatContactedTime(isoString: string | null | undefined): string {
   if (diffMins < 1) return "Just now";
   if (diffMins < 60) return `${diffMins}m ago`;
   if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays === 1) return `Yesterday at ${date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-  return date.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  if (diffDays === 1) return "Yesterday";
+  return `${diffDays}d ago`;
 }
 
-export default function LeadCenterPage() {
+export default function LeadsPage() {
   const qc = useQueryClient();
   const { push } = useToast();
   const { me } = useAuth();
@@ -170,7 +165,7 @@ export default function LeadCenterPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["leads"] });
-      push(editingLead?.id ? "Lead updated successfully!" : "Lead added successfully!");
+      push(editingLead?.id ? "Inquiry updated successfully!" : "Inquiry added successfully!");
       setModalOpen(false);
       setEditingLead(null);
     },
@@ -203,7 +198,7 @@ export default function LeadCenterPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["leads"] });
-      push("Remark & conversation summary updated!");
+      push("Call note updated!");
       setRemarkModalOpen(false);
       setRemarkLead(null);
     },
@@ -220,7 +215,7 @@ export default function LeadCenterPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["leads"] });
-      push("Lead temperature updated!");
+      push("Interest level updated!");
     },
     onError: (err: Error) => push(err.message, "error"),
   });
@@ -252,22 +247,18 @@ export default function LeadCenterPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["leads"] });
-      push("Lead deleted successfully!");
+      push("Inquiry deleted.");
     },
     onError: (err: Error) => push(err.message, "error"),
   });
 
   const chips = [
     { key: "all", label: "All Statuses" },
-    { key: "new", label: "New" },
-    { key: "contacted", label: "Contacted" },
-    { key: "visit_scheduled", label: "Visit Scheduled" },
-    { key: "onboarded", label: "Onboarded" },
-    { key: "lost", label: "Lost" },
+    ...STATUSES.map((s) => ({ key: s.value, label: s.label })),
   ];
 
   const tempChips = [
-    { key: "all", label: "All Temperatures" },
+    { key: "all", label: "All Interest Levels" },
     { key: "hot", label: "🔥 Hot" },
     { key: "warm", label: "⚡ Warm" },
     { key: "cold", label: "❄️ Cold" },
@@ -305,7 +296,7 @@ export default function LeadCenterPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this lead?")) {
+    if (confirm("Are you sure you want to delete this inquiry?")) {
       deleteLeadMutation.mutate(id);
     }
   };
@@ -315,13 +306,13 @@ export default function LeadCenterPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">Lead Center</h1>
-          <p className="text-sm text-ink-2">Track inquiries, conversation remarks, and onboard prospective residents.</p>
+          <h1 className="text-xl font-bold text-ink">Inquiries &amp; Bookings</h1>
+          <p className="text-sm text-ink-2">Track new inquiries, call leads, and add them as tenants.</p>
         </div>
         <div>
           <Button onClick={handleOpenAdd} className="gap-1.5 shadow-sm">
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Lead</span>
+            <span>Add New Inquiry</span>
           </Button>
         </div>
       </div>
@@ -335,7 +326,7 @@ export default function LeadCenterPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name or phone..."
+                placeholder="Search by name or phone number..."
                 className="w-full rounded-lg border border-line bg-surface pl-9 pr-3 py-2 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[40px]"
               />
               <Search className="w-4 h-4 text-ink-3 absolute left-3 top-3 pointer-events-none" />
@@ -346,7 +337,7 @@ export default function LeadCenterPage() {
                 onChange={(e) => setPropertyFilter(e.target.value)}
                 className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[40px]"
               >
-                <option value="all">All Properties</option>
+                <option value="all">All PGs</option>
                 {properties?.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -370,8 +361,8 @@ export default function LeadCenterPage() {
       ) : !leads || leads.length === 0 ? (
         <EmptyState
           icon="👥"
-          title="No leads found"
-          hint="Add your first prospective resident to start tracking inquiries."
+          title="No inquiries found"
+          hint="Add inquiries or walk-ins to track interested tenants."
         />
       ) : (
         <Card className="overflow-hidden border border-line">
@@ -379,12 +370,12 @@ export default function LeadCenterPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-bg text-ink-2 font-semibold">
                 <tr className="border-b border-line text-xs">
-                  <th className="px-4 py-3">Lead &amp; Contact</th>
-                  <th className="px-4 py-3">Property &amp; Source</th>
-                  <th className="px-4 py-3">Interest / Temp</th>
+                  <th className="px-4 py-3">Name &amp; Phone</th>
+                  <th className="px-4 py-3">PG &amp; Source</th>
+                  <th className="px-4 py-3">Interest Level</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Remarks / Summary</th>
-                  <th className="px-4 py-3">Last Contacted</th>
+                  <th className="px-4 py-3">Notes &amp; Calls</th>
+                  <th className="px-4 py-3">Last Called</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -513,8 +504,8 @@ export default function LeadCenterPage() {
 
                         {l.status !== "onboarded" && (
                           <Link href={`/tenants/onboard?lead_id=${l.id}`}>
-                            <Button variant="success" className="px-2.5 py-1 text-xs min-h-0">
-                              Onboard
+                            <Button variant="success" className="px-2.5 py-1 text-xs min-h-0 font-bold">
+                              Add as Tenant
                             </Button>
                           </Link>
                         )}

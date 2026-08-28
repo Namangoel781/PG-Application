@@ -82,19 +82,20 @@ export function FilterChips({
   onChange: (k: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5 max-w-full">
       {chips.map((c) => (
         <button
           key={c.key}
+          type="button"
           onClick={() => onChange(c.key)}
-          className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+          className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition active:scale-95 cursor-pointer ${
             active === c.key
-              ? "border-accent bg-accent-soft text-accent-deep"
+              ? "border-accent bg-accent-soft text-accent-deep font-bold shadow-2xs"
               : "border-line bg-surface text-ink-2 hover:bg-bg"
           }`}
         >
           {c.label}
-          {c.count !== undefined && <span className="ml-1 opacity-70">{c.count}</span>}
+          {c.count !== undefined && <span className="ml-1 opacity-70">({c.count})</span>}
         </button>
       ))}
     </div>

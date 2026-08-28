@@ -138,12 +138,8 @@ export default function MessManagementPage() {
       {/* Top Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink flex items-center gap-2">
-            <span>🍽️</span> Mess &amp; Meal Operations
-          </h1>
-          <p className="text-sm text-ink-2">
-            Weekly menu planner, meal schedules, and resident food broadcast.
-          </p>
+          <h1 className="text-xl font-bold text-ink">Food &amp; Meals</h1>
+          <p className="text-sm text-ink-2">Plan daily breakfast, lunch, snacks, and dinner menus, and track food attendance.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -157,15 +153,15 @@ export default function MessManagementPage() {
                 messData?.headcounts
                   .map((h) => `${MEAL_ICONS[h.meal_type]} *${h.label}*: ${h.menu_items}`)
                   .join("\n") || "Menu not set";
-              const msg = `🍽️ *Today's Special Food Menu at ${propertyName}* (${new Date(
+              const msg = `🍽️ *Today's Food Menu at ${propertyName}* (${new Date(
                 selectedDate
-              ).toLocaleDateString("en-IN")}):\n\n${menuSummary}\n\n👉 View daily menus in your Resident Portal.`;
+              ).toLocaleDateString("en-IN")}):\n\n${menuSummary}\n\n👉 View daily menus in your tenant portal.`;
               openWhatsApp("", msg);
             }}
-            title="Broadcast today's food menu on WhatsApp"
+            title="Send today's food menu on WhatsApp"
           >
             <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Broadcast Menu on WhatsApp</span>
+            <span>Send Menu on WhatsApp</span>
           </Button>
 
           {!isManager && properties && properties.length > 1 && (
@@ -204,10 +200,10 @@ export default function MessManagementPage() {
             <span className="text-xl">⚠️</span>
             <div>
               <div className="text-sm font-bold">
-                Mess &amp; Meal Services are currently disabled for {activeProp?.name ?? "this property"}
+                Food &amp; Mess services are currently turned off for {activeProp?.name ?? "this PG"}
               </div>
               <p className="text-xs text-amber-800 mt-0.5">
-                Residents cannot view daily menus or submit meal opt-outs in their portal. You can enable this module at any time.
+                Tenants cannot view food menus in their portal. You can turn this on anytime.
               </p>
             </div>
           </div>
@@ -219,7 +215,7 @@ export default function MessManagementPage() {
               onClick={() => enableMealsMutation.mutate()}
               loading={enableMealsMutation.isPending}
             >
-              🍽️ Enable Mess for this PG
+              🍽️ Turn on Mess for this PG
             </Button>
           )}
         </Card>
@@ -229,8 +225,8 @@ export default function MessManagementPage() {
       <div className="space-y-4 pt-2">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-ink">Weekly Menu Planner</h2>
-            <p className="text-xs text-ink-3">Click on any meal slot to edit the schedule &amp; food items.</p>
+            <h2 className="text-base font-bold text-ink">Weekly Food Menu</h2>
+            <p className="text-xs text-ink-3">Click on any meal to change the food items.</p>
           </div>
         </div>
 
@@ -243,11 +239,10 @@ export default function MessManagementPage() {
               <button
                 key={dayName}
                 onClick={() => setActiveDayTab(idx)}
-                className={`px-4 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-                  active
-                    ? "bg-accent-deep text-white shadow-sm"
-                    : "bg-surface text-ink-2 hover:bg-bg hover:text-ink border border-line"
-                }`}
+                className={`px-4 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${active
+                  ? "bg-accent-deep text-white shadow-sm"
+                  : "bg-surface text-ink-2 hover:bg-bg hover:text-ink border border-line"
+                  }`}
               >
                 <span>{dayName}</span>
                 {isToday && (
